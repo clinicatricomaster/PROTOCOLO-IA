@@ -1,0 +1,1337 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TricoMaster Manager v5.3 (Mídia Print)</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+
+    <script>
+      // Cole a configuração do seu projeto Firebase aqui
+      const firebaseConfig = {
+  apiKey: "AIzaSyA1SObLkoyzJ1GUqo2C6qAQd0sz3RH8KUU",
+  authDomain: "protocolo-ia.firebaseapp.com",
+  projectId: "protocolo-ia",
+  storageBucket: "protocolo-ia.firebasestorage.app",
+  messagingSenderId: "154504223709",
+  appId: "1:154504223709:web:60ea34cb1fd90a138f3434"
+};
+
+      // Initialize Firebase
+      firebase.initializeApp(firebaseConfig);
+      
+      // Criar referências para os serviços
+      const auth = firebase.auth();
+      const db = firebase.firestore();
+    </script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        trico: {
+                            primary: '#013425',
+                            hover: '#044E38',
+                            gold: '#c5a365',
+                            goldHover: '#b59254',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style type="text/tailwindcss">
+        @layer components {
+            body { @apply bg-gray-100 font-sans text-gray-800; }
+            .card { @apply bg-white p-6 rounded-lg shadow-sm border border-gray-100; }
+            .card-title { @apply text-lg font-bold mb-4 pb-2 border-b border-gray-100 text-trico-primary flex items-center gap-2; }
+            .input-label { @apply block text-sm font-medium text-gray-700 mb-1; }
+            .input-std { @apply w-full p-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-trico-gold/20 focus:border-trico-gold transition-all text-sm; }
+            .btn-primary { @apply bg-trico-gold text-white px-4 py-2.5 rounded-lg hover:bg-trico-goldHover flex items-center justify-center gap-2 font-semibold transition-all shadow-sm hover:shadow-md active:scale-95; }
+            .btn-secondary { @apply bg-gray-100 text-gray-700 px-4 py-2.5 rounded-lg hover:bg-gray-200 flex items-center justify-center gap-2 font-medium transition-all active:scale-95; }
+            .btn-icon { @apply p-2 text-gray-400 hover:text-trico-primary hover:bg-trico-primary/10 rounded-md transition-all; }
+            .btn-icon-danger { @apply p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-all; }
+            .nav-item { @apply flex flex-col md:flex-row items-center gap-3 px-4 py-3 rounded-xl text-gray-300 hover:bg-white/5 hover:text-white transition-all cursor-pointer text-xs md:text-sm font-medium; }
+            .nav-item.active { @apply bg-trico-gold text-trico-primary font-bold shadow-lg shadow-black/20; }
+            
+            /* Estilos Atualizados v3.4 */
+            .protocolo-header-item { @apply bg-trico-primary/10 p-3 rounded-t-lg border-b-2 border-trico-primary/20 flex justify-between items-start; }
+            .fase-header-item { @apply bg-trico-primary/5 p-3 flex justify-between items-center border-b border-trico-primary/5; }
+            .cart-item { @apply p-3 border-b border-gray-100 flex items-center gap-4; }
+
+            .table-head { @apply bg-gray-50 border-b border-gray-100; }
+            .pill { @apply text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-600; }
+
+            /* Estilo v3.7 */
+            .texto-salvo-item { @apply p-3 border rounded-lg hover:bg-trico-primary/5 cursor-pointer relative group; }
+
+            /* Estilo v4.1 */
+            .form-checkbox { @apply h-5 w-5 rounded border-gray-300 text-trico-gold focus:ring-trico-gold/50 cursor-pointer; }
+
+            .print-page-break {
+                page-break-after: always;
+            }
+        }
+        
+    </style>
+
+    <style>
+        /* ================== CONFIGURAÇÃO DE IMPRESSÃO ================== */
+        @page {
+            size: A4;
+            /* ▼▼▼ CORREÇÃO v5.2: Margens de impressão reduzidas ▼▼▼ */
+            margin: 10mm;
+            /* ▲▲▲ FIM DA CORREÇÃO ▲▲▲ */
+        }
+
+        /* ▼▼▼ CORREÇÃO v5.1: Regras de Impressão Corrigidas ▼▼▼ */
+        @media print {
+            /* Esconde tudo, exceto a área de impressão */
+            body > *:not(#print-view) {
+                display: none !important;
+            }
+            
+            #app-header, #app-main, #print-controls, #login-view, #loading-view {
+                display: none !important;
+            }
+
+            body {
+                background: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            
+            /* Expande a área de impressão para preencher o corpo */
+            #print-view {
+                display: block !important;
+                position: static !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                overflow: visible !important;
+                box-shadow: none !important;
+                background: #ffffff !important;
+                z-index: 200 !important;
+            }
+
+            .page-break {
+                page-break-after: always;
+            }
+
+            /* Remove sombras e margens das páginas na impressão */
+            .page {
+                margin: 0;
+                padding: 0;
+                width: 100%;
+                min-height: 0;
+                background: #ffffff;
+                box-shadow: none;
+                border: none;
+            }
+        }
+        /* ▲▲▲ FIM DA CORREÇÃO v5.1 ▲▲▲ */
+
+
+        /* ================== ESTILO GERAL ================== */
+        :root {
+            --tm-verde: #0B2F26;
+            --tm-dourado: #C5A365;
+            --tm-cinza-claro: #E6E6E6;
+            --tm-texto: #222222;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        /* Estilos específicos para a visualização de impressão */
+        #print-view {
+            font-family: 'Inter', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+            color: var(--tm-texto);
+        }
+
+        .page {
+            width: 210mm;
+            min-height: 297mm;
+            margin: 20px auto; /* Adiciona margem para visualização no navegador */
+            background: #ffffff;
+            /* ▼▼▼ CORREÇÃO v5.2: Padding da página ajustado para nova margem ▼▼▼ */
+            padding: 10mm;
+            position: relative;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1); /* Sombra para visualização */
+        }
+
+        /* Container central para layout premium */
+        .content {
+            max-width: 100%; /* Ocupa a largura total dentro do padding da página */
+            margin: 0 auto;
+        }
+
+        /* ================== CABEÇALHO ================== */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8mm;
+        }
+
+        /* ▼▼▼ CORREÇÃO v5.2: Aumentar logo em 30% ▼▼▼ */
+        .header-left img {
+            max-width: 78mm;   /* 60mm * 1.3 */
+            max-height: 33mm;  /* 25mm * 1.3 */
+            object-fit: contain;
+        }
+        /* ▲▲▲ FIM DA CORREÇÃO ▲▲▲ */
+
+        .header-right {
+            text-align: right;
+            font-size: 11px; /* Endereço, Whats, site */
+            line-height: 1.4;
+        }
+
+        .header-right strong {
+            font-size: 12px; /* Nome da clínica */
+            font-weight: 600;
+            color: var(--tm-verde);
+        }
+
+        .divider {
+            border-top: 1px solid var(--tm-cinza-claro);
+            margin: 4mm 0 7mm;
+        }
+
+        /* ================== TIPOGRAFIA BASE ================== */
+        .page h1, .page h2, .page h3, .page h4 {
+            margin: 0;
+            color: var(--tm-verde);
+            font-weight: 600;
+        }
+
+        .page h1 {
+            font-size: 20px; /* Título do protocolo */
+            margin-bottom: 3mm;
+            /* ▼▼▼ CORREÇÃO v5.2: Caixa Alta e remoção da barra ▼▼▼ */
+            text-transform: uppercase;
+        }
+
+        .page h2 {
+            font-size: 16px; /* Títulos grandes */
+            margin-bottom: 3mm;
+        }
+        
+        /* ▼▼▼ CORREÇÃO v5.2: Título da Pág. 3 (Resumo) ▼▼▼ */
+        #mp-tratamento-nome-resumo {
+            font-size: 18px; /* 16px + 2px */
+            text-transform: uppercase;
+        }
+        /* ▲▲▲ FIM DA CORREÇÃO ▲▲▲ */
+
+        .page h3 {
+            font-size: 14px;
+            margin-bottom: 2mm;
+        }
+
+        .page p, .page li {
+            font-size: 13px; /* Texto padrão / listas */
+            line-height: 1.45;
+            margin: 0;
+        }
+
+        /* ▼▼▼ CORREÇÃO v5.2: Fonte 15px e barra dourada na Descrição ▼▼▼ */
+        #mp-protocolo-descricao {
+            font-size: 15px;
+            line-height: 1.45;
+            /* Adiciona o estilo highlight-box */
+            border: none;
+            border-left: 3px solid var(--tm-dourado);
+            border-radius: 0;
+            padding: 4mm 4mm 4mm 5mm;
+            background: #ffffff;
+            white-space: pre-wrap; /* Para quebrar linha do JS */
+        }
+        /* ▲▲▲ FIM DA CORREÇÃO ▲▲▲ */
+
+        .page ul {
+            padding-left: 4mm;
+            margin: 0;
+        }
+
+        .label {
+            font-weight: 600;
+            font-size: 13px; /* Labels dos dados (Paciente, Data, etc.) */
+        }
+
+        /* ================== DADOS PACIENTE / MÉDICO ================== */
+        .info-grid {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px; /* Valores (nomes e datas) */
+            margin-bottom: 4mm;
+        }
+
+        .info-row {
+            margin-bottom: 2mm;
+        }
+
+        /* ================== SEÇÕES GENÉRICAS ================== */
+        .section {
+             /* ▼▼▼ CORREÇÃO v5.2: Margem reduzida para caber na página ▼▼▼ */
+            margin-bottom: 5mm;
+        }
+
+        .section-title {
+            font-size: 16px; /* "Indicação", "Benefícios", etc. */
+            font-weight: 600;
+            color: var(--tm-verde);
+            margin-bottom: 3mm;
+        }
+        
+        /* ▼▼▼ CORREÇÃO v5.2: Novo Título "POR QUE..." na Pág 2 ▼▼▼ */
+        #mp-porque-tricomaster-title {
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--tm-verde);
+            text-transform: uppercase;
+            margin-bottom: 5mm;
+            margin-top: 10mm;
+        }
+        /* ▲▲▲ FIM DA CORREÇÃO ▲▲▲ */
+
+        .highlight-box {
+            /* Barra dourada está AQUI */
+            border: none;
+            border-left: 3px solid var(--tm-dourado);
+            border-radius: 0;
+            padding: 4mm 4mm 4mm 5mm;
+            background: #ffffff;
+            /* Adicionado para quebrar linha do JS */
+            white-space: pre-wrap;
+        }
+
+        /* ▼▼▼ CORREÇÃO v5.2: Fonte 15px e espaçamento reduzido para "Por que..." ▼▼▼ */
+        #mp-porque-tricomaster,
+        #mp-porque-tricomaster p,
+        #mp-porque-tricomaster li,
+        #mp-porque-tricomaster strong {
+            font-size: 15px;
+        }
+        /* Correção: Remove padding-left extra da lista e padroniza padding da caixa */
+        #mp-porque-tricomaster ul {
+            padding-left: 0;
+            list-style-type: none;
+        }
+        #mp-porque-tricomaster.highlight-box {
+             padding: 4mm 4mm 4mm 5mm; /* Garante o mesmo padding das outras caixas */
+        }
+        .reasons-list {
+            line-height: 1.3; /* Espaçamento entre linhas reduzido */
+        }
+        .reasons-list li {
+            margin-bottom: 2mm; /* Espaçamento entre itens */
+        }
+        /* ▲▲▲ FIM DA CORREÇÃO ▲▲▲ */
+
+        /* ================== RESUMO + FASES ================== */
+        .summary-line {
+            font-size: 13px;
+            margin-top: 3mm;
+            margin-bottom: 9mm;
+        }
+
+        .summary-line span {
+            font-weight: 600;
+            color: var(--tm-verde);
+            display: inline-block;
+            padding: 2mm 4mm;
+            border-radius: 999px;
+            border: 1px solid var(--tm-cinza-claro);
+            margin-right: 3mm;
+            margin-bottom: 2mm; /* Para quebra de linha */
+        }
+
+        .phases-container {
+            margin-top: 4mm;
+        }
+
+        .phase-block {
+            border: 1px solid var(--tm-cinza-claro);
+            /* Barra Dourada nas Fases */
+            border-left: 3px solid var(--tm-dourado);
+            border-radius: 4px;
+            padding: 6mm;
+            margin-bottom: 9mm;
+            page-break-inside: avoid;   /* NÃO QUEBRA A FASE NO MEIO */
+            min-height: 55mm;
+        }
+
+        .phase-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 5mm;
+        }
+
+        .phase-name {
+            font-size: 15px;  /* Nome da fase */
+            font-weight: 600;
+            color: var(--tm-verde);
+        }
+
+        .phase-duration {
+            font-size: 15px;  /* Duração da fase */
+            font-style: italic;
+            font-weight: 400;
+            color: #555;
+        }
+
+        .phase-subtitle {
+            font-size: 13px;  /* "Objetivo", "Procedimentos" */
+            font-weight: 600;
+            margin-top: 3mm;
+            margin-bottom: 2mm;
+        }
+
+        .phase-block p,
+        .phase-block li {
+            font-size: 13px;  /* Texto e lista */
+            font-weight: 400;
+        }
+        
+        .phase-block p {
+             white-space: pre-wrap; /* Para quebrar linha do objetivo */
+        }
+
+        .phase-block ul {
+            margin-top: 1mm;
+        }
+        
+        .phase-block li {
+            margin-bottom: 1mm;
+        }
+
+        .phase-value {
+            margin-top: 4mm;
+            text-align: right;
+            font-size: 13px;  /* Valor da fase */
+            font-weight: 600;
+            color: var(--tm-verde);
+        }
+
+        /* ================== TABELA DE COMPARATIVO ================== */
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 6mm;
+            font-size: 14px; /* Corpo da tabela */
+            border: 1px solid #dddddd;  /* Borda externa apenas */
+        }
+
+        .comparison-table thead th {
+            background: var(--tm-verde);
+            color: #ffffff;
+            font-size: 16px;  /* Cabeçalho da tabela */
+            font-weight: 600;
+        }
+
+        .comparison-table th,
+        .comparison-table td {
+            border: none;               /* Sem bordas internas */
+            padding: 5mm;               /* Altura maior das células */
+            text-align: right;
+            line-height: 1.9;           /* Mais espaçamento entre linhas nas células */
+            border-bottom: 1px solid #f0f0f0; /* Linha sutil */
+        }
+        
+        .comparison-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .comparison-table th:first-child,
+        .comparison-table td:first-child {
+            text-align: left;
+        }
+
+        /* "Valor no protocolo" em negrito */
+        .comparison-table td:nth-child(3) {
+            font-weight: 600;
+        }
+
+        .comparison-footer {
+            margin-top: 9mm;
+            text-align: right;
+            line-height: 1.9;
+        }
+
+        .total-saving {
+            font-size: 16px;     /* Economia total */
+            font-weight: 600;
+            color: var(--tm-verde);
+            margin-bottom: 3mm;
+        }
+
+        .total-protocol {
+            font-size: 18px;     /* Valor final do protocolo */
+            font-weight: 700;
+            color: var(--tm-dourado);
+        }
+
+        /* ▼▼▼ CORREÇÃO v5.3: Forçar Alinhamento Central ▼▼▼ */
+        .closing-section {
+            margin-top: 55mm; 
+            text-align: left !important; 
+        }
+
+        .closing-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--tm-verde);
+            margin-bottom: 5mm;
+        }
+        
+        .closing-text {
+            max-width: 140mm;
+            margin: 0 auto; 
+            font-size: 13px;
+            line-height: 1.7;
+            text-align: left; 
+        }
+        /* ▲▲▲ FIM DA CORREÇÃO ▲▲▲ */
+
+        /* Rodapé */
+        .footer {
+            position: absolute;
+            bottom: 10mm;
+            left: 10mm; /* Ajustado para nova margem */
+            right: 10mm; /* Ajustado para nova margem */
+            font-size: 9px;  /* Rodapé */
+            color: #888;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .footer span {
+            white-space: nowrap;
+        }
+    </style>
+    </head>
+<body class="pt-20 pb-32 px-4 md:px-8 max-w-7xl mx-auto">
+
+    <div id="login-view" class="fixed inset-0 bg-gray-100 z-[99] flex items-center justify-center hidden">
+        <div class="card w-full max-w-sm">
+            <h2 class="card-title"><i data-lucide="lock" class="w-5 h-5 text-trico-gold"></i>TricoMaster Manager</h2>
+            <p class="text-sm text-gray-500 mb-4">Faça login para continuar</p>
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label class="input-label">Email</label>
+                    <input type="email" id="login-email" class="input-std" required>
+                </div>
+                <div>
+                    <label class="input-label">Senha</label>
+                    <input type="password" id="login-password" class="input-std" required>
+                </div>
+                <button type="submit" id="btn-login" class="btn-primary w-full">Entrar</button>
+                <p id="login-error" class="text-red-500 text-sm hidden pt-2 text-center"></p>
+            </form>
+        </div>
+    </div>
+
+    <div id="loading-view" class="fixed inset-0 bg-gray-100 z-[98] flex items-center justify-center">
+        <i data-lucide="loader-2" class="w-12 h-12 text-trico-gold animate-spin"></i>
+    </div>
+
+
+    <header class="fixed top-0 left-0 right-0 bg-trico-primary h-16 px-6 flex items-center justify-between z-40 shadow-lg shadow-trico-primary/20 hidden" id="app-header">
+        <div class="flex items-center gap-3">
+            <img id="header-logo" src="" alt="TM" class="h-10 w-10 rounded-lg object-contain bg-white/5 hidden">
+            <div id="header-logo-placeholder" class="h-10 w-10 bg-trico-gold/20 rounded-lg flex items-center justify-center text-trico-gold font-bold border border-trico-gold/30">TM</div>
+            <h1 class="text-white font-semibold text-lg hidden md:block">
+                TricoMaster <span class="text-trico-gold font-normal opacity-75">Manager</span>
+            </h1>
+        </div>
+        <nav class="flex gap-1 xl:gap-2">
+            <div class="nav-item" onclick="app.navigate('dashboard')" id="nav-dashboard"><i data-lucide="layout-dashboard" class="w-5 h-5"></i> <span class="hidden lg:inline">Dashboard</span></div>
+            <div class="nav-item active" onclick="app.navigate('orcamentos')" id="nav-orcamentos"><i data-lucide="file-spreadsheet" class="w-5 h-5"></i> <span class="hidden lg:inline">Orçamentos</span></div>
+            <div class="nav-item" onclick="app.navigate('pacientes')" id="nav-pacientes"><i data-lucide="users" class="w-5 h-5"></i> <span class="hidden lg:inline">Pacientes</span></div>
+            <div class="nav-item" onclick="app.navigate('protocolos')" id="nav-protocolos"><i data-lucide="layers-2" class="w-5 h-5"></i> <span class="hidden lg:inline">Protocolos</span></div>
+            <div class="nav-item" onclick="app.navigate('procedimentos')" id="nav-procedimentos"><i data-lucide="syringe" class="w-5 h-5"></i> <span class="hidden lg:inline">Procedimentos</span></div>
+            <div class="nav-item" onclick="app.navigate('textos')" id="nav-textos"><i data-lucide="file-text" class="w-5 h-5"></i> <span class="hidden lg:inline">Textos</span></div>
+            <div class="nav-item" onclick="app.navigate('configuracoes')" id="nav-configuracoes"><i data-lucide="settings-2" class="w-5 h-5"></i> <span class="hidden lg:inline">Configuração</span></div>
+            <div class="nav-item !text-red-400/70 hover:!text-red-400" onclick="app.handleLogout()" id="nav-logout"><i data-lucide="log-out" class="w-5 h-5"></i> <span class="hidden lg:inline">Sair</span></div>
+        </nav>
+        </header>
+
+    <main class="hidden" id="app-main">
+        <section id="view-dashboard" class="hidden">
+            <div class="card flex flex-col items-center justify-center py-12 text-gray-400">
+                <i data-lucide="construction" class="w-16 h-16 mb-4 opacity-50"></i>
+                <h2 class="text-xl font-semibold">Em Desenvolvimento</h2>
+            </div>
+        </section>
+
+        <section id="view-textos" class="hidden">
+            <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-trico-primary">Banco de Textos</h2>
+                    <p class="text-gray-500 text-sm">Gerencie textos reutilizáveis para copiar e colar.</p>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div class="card h-fit lg:sticky lg:top-24">
+                    <h3 class="card-title"><i data-lucide="plus-circle" class="w-5 h-5 text-trico-gold"></i><span>Novo Texto</span></h3>
+                    <form id="form-texto" class="space-y-4" onsubmit="event.preventDefault(); app.saveTexto();">
+                        <input type="hidden" id="texto-id">
+                        <div>
+                            <label class="input-label">Título (para identificação)</label>
+                            <input type="text" id="texto-titulo" class="input-std" placeholder="Ex: Benefícios Pós-Implante" required>
+                        </div>
+                        <div>
+                            <label class="input-label">Conteúdo do Texto</label>
+                            <textarea id="texto-conteudo" class="input-std" rows="5" placeholder="Digite o texto aqui..." required></textarea>
+                        </div>
+                        <div class="flex gap-2 pt-2">
+                            <button type="submit" id="btn-save-texto" class="btn-primary flex-1"><i data-lucide="save" class="w-4 h-4"></i> Salvar Texto</button>
+                            <button type="button" id="btn-cancel-texto" onclick="app.resetTextoForm()" class="btn-secondary hidden">Cancelar</button>
+                        </div>
+                    </form>
+                </div>
+                
+                <div class="lg:col-span-2 space-y-6">
+                    <div class="relative w-full md:w-72 mb-4">
+                        <i data-lucide="search" class="absolute left-3 top-3 w-5 h-5 text-gray-400"></i>
+                        <input type="search" id="texto-search" class="input-std pl-10" placeholder="Buscar por título ou conteúdo..." oninput="app.setTextoSearch(this.value)">
+                    </div>
+
+                    <div id="lista-textos" class="space-y-4">
+                        </div>
+
+                    <div id="empty-textos" class="hidden p-8 text-center text-gray-400 italic bg-white rounded-lg shadow-sm border border-gray-100">
+                        Nenhum texto salvo.
+                    </div>
+                    
+                    <div class="flex items-center justify-between mt-4">
+                        <div class="text-sm text-gray-600"><span id="textos-range"></span></div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" class="btn-secondary !px-2.5" onclick="app.changeTextosPage(-1)"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                            <span class="pill" id="textos-page-label">Página 1</span>
+                            <button type="button" class="btn-secondary !px-2.5" onclick="app.changeTextosPage(1)"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+                        </div>
+                    </div>
+                    </div>
+            </div>
+        </section>
+        <section id="view-orcamentos">
+            <div id="orcamentos-list-view">
+                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+                    <div>
+                        <h2 class="text-2xl font-bold text-trico-primary">Orçamentos</h2>
+                        <p class="text-gray-500 text-sm">Busque, visualize e edite orçamentos salvos</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <div class="relative w-72">
+                            <i data-lucide="search" class="absolute left-3 top-3 w-5 h-5 text-gray-400"></i>
+                            <input type="search" id="orcamento-search" class="input-std pl-10" placeholder="Buscar por paciente, médico ou ID..." oninput="app.setOrcamentosSearch(this.value)">
+                        </div>
+                        <button type="button" class="btn-primary" onclick="app.novoOrcamento()"><i data-lucide="plus" class="w-5 h-5"></i> Novo Orçamento</button>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
+                    <table class="w-full text-left">
+                        <thead class="table-head">
+                            <tr>
+                                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase">ID</th>
+                                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Data</th>
+                                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Paciente</th>
+                                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Protocolo</th>
+                                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Médico</th>
+                                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase text-right">Valor Final</th>
+                                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase text-center w-28">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lista-orcamentos" class="divide-y divide-gray-50"></tbody>
+                    </table>
+                    <div id="empty-orcamentos" class="hidden p-8 text-center text-gray-400 italic">Nenhum orçamento salvo.</div>
+                </div>
+
+                <div class="flex items-center justify-between mt-4">
+                    <div class="text-sm text-gray-600"><span id="orcamentos-range"></span></div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" class="btn-secondary !px-2.5" onclick="app.changeOrcamentosPage(-1)"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                        <span class="pill" id="orcamentos-page-label">Página 1</span>
+                        <button type="button" class="btn-secondary !px-2.5" onclick="app.changeOrcamentosPage(1)"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+                    </div>
+                </div>
+                </div>
+
+            <div id="orcamentos-editor-view" class="hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <div>
+                        <h2 class="text-2xl font-bold text-trico-primary" id="orc-editor-title">Novo Orçamento</h2>
+                        <p class="text-gray-500 text-sm">Crie uma nova proposta comercial</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="app.toggleOrcamentoList(true)" type="button" class="btn-secondary"><i data-lucide="list" class="w-4 h-4"></i> Ver Lista</button>
+                        <button onclick="app.resetOrcamentoForm()" type="button" class="btn-secondary"><i data-lucide="trash-2" class="w-4 h-4"></i> Limpar</button>
+                        <button onclick="app.saveOrcamento()" type="button" class="btn-primary" id="btn-save-orcamento"><i data-lucide="save" class="w-4 h-4"></i> Salvar Orçamento</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <div class="lg:col-span-2 space-y-6">
+                        <div class="card" id="orc-header-card">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="input-label">Paciente</label>
+                                    <select id="orc-paciente-select" class="input-std"></select>
+                                </div>
+                                <div>
+                                    <label class="input-label">Médico Responsável</label>
+                                    <select id="orc-medico-select" class="input-std"></select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <h3 class="card-title"><i data-lucide="shopping-cart" class="w-5 h-5 text-trico-gold"></i> Itens do Orçamento</h3>
+                            
+                            <div id="orc-cart-container" class="border rounded-lg overflow-hidden mb-6">
+                                <div id="orc-cart-empty" class="text-center text-gray-400 p-8 border border-dashed m-4 rounded-lg">
+                                    <i data-lucide="package-open" class="w-12 h-12 mx-auto mb-2 opacity-50"></i>
+                                    Nenhum item adicionado
+                                </div>
+                            </div>
+                            
+                            <button onclick="app.openAddItemModal()" type="button" class="btn-primary w-full"><i data-lucide="plus" class="w-5 h-5"></i> Adicionar Item</button>
+                        </div>
+                    </div>
+
+                    <div class="lg:sticky lg:top-24 h-fit space-y-4">
+                        <div class="card bg-trico-primary text-white">
+                            <h3 class="text-lg font-bold mb-4 flex items-center gap-2 text-trico-gold"><i data-lucide="calculator" class="w-5 h-5"></i> Resumo Financeiro</h3>
+                            <div class="space-y-4">
+                                <div class="flex justify-between items-center text-white/70">
+                                    <span>Valor Avulso</span>
+                                    <span id="orc-total-avulso" class="font-medium text-lg">R$ 0,00</span>
+                                </div>
+                                <div class="flex justify-between items-center text-trico-gold">
+                                    <span class="font-medium">Valor Protocolo</span>
+                                    <span id="orc-total-negociado" class="font-bold text-2xl">R$ 0,00</span>
+                                </div>
+                                <p class="text-xs text-white/50">*Total após descontos aplicados nos itens.</p>
+                                
+                                <div class="bg-white/10 p-4 rounded-lg mt-4">
+                                    <label class="block text-sm font-medium text-trico-gold mb-2">Desconto Final (%)</label>
+                                    <input type="number" id="orc-desconto-final-perc" class="input-std text-center font-bold text-lg text-trico-primary" placeholder="0" min="0" max="100" oninput="app.updateOrcamentoSummary()">
+                                </div>
+
+                                <div class="border-t border-white/20 pt-4 mt-4">
+                                    <span class="text-sm block mb-1 text-trico-gold">VALOR FINAL DA PROPOSTA</span>
+                                    <div id="orc-valor-final" class="text-4xl font-bold text-white">R$ 0,00</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div> 
+            </div>
+        </section>
+
+        <section id="view-pacientes" class="hidden">
+            <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-trico-primary">Pacientes</h2>
+                    <p class="text-gray-500 text-sm">Gerencie sua base de pacientes</p>
+                </div>
+                <div class="relative w-full md:w-72">
+                    <i data-lucide="search" class="absolute left-3 top-3 w-5 h-5 text-gray-400"></i>
+                    <input type="search" id="paciente-search" class="input-std pl-10" placeholder="Buscar paciente..." oninput="app.handlePacienteSearch(this.value)">
+                </div>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div class="card h-fit lg:sticky lg:top-24">
+                    <h3 class="card-title" id="form-paciente-title"><i data-lucide="user-plus" class="w-5 h-5 text-trico-gold"></i><span>Novo Paciente</span></h3>
+                    <form id="form-paciente" class="space-y-4" onsubmit="event.preventDefault(); app.savePaciente();">
+                        <input type="hidden" id="paciente-id">
+                        <div>
+                            <label class="input-label">Nome Completo</label>
+                            <input type="text" id="paciente-nome" class="input-std capitalize-words" required>
+                        </div>
+                        <div>
+                            <label class="input-label">Telefone</label>
+                            <input type="tel" id="paciente-telefone" class="input-std">
+                        </div>
+                        <div class="flex gap-2 pt-2">
+                            <button type="submit" id="btn-save-paciente" class="btn-primary flex-1"><i data-lucide="save" class="w-4 h-4"></i> Salvar</button>
+                            <button type="button" id="btn-cancel-paciente" onclick="app.resetPacienteForm()" class="btn-secondary hidden">Cancelar</button>
+                        </div>
+                    </form>
+                </div>
+                <div class="lg:col-span-2">
+                    <div class="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
+                        <table class="w-full text-left">
+                            <thead class="table-head">
+                                <tr>
+                                    <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Nome</th>
+                                    <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Telefone</th>
+                                    <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase text-center w-24">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="lista-pacientes" class="divide-y divide-gray-50"></tbody>
+                        </table>
+                        <div id="empty-pacientes" class="hidden p-8 text-center text-gray-400 italic">Nenhum paciente.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="view-protocolos" class="hidden">
+            <div class="flex justify-between items-center mb-6">
+                <div>
+                    <h2 class="text-2xl font-bold text-trico-primary">Gerador de Protocolos</h2>
+                    <p class="text-gray-500 text-sm">Crie jornadas de tratamento.</p>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="app.novoProtocolo()" type="button" class="btn-secondary"><i data-lucide="plus" class="w-4 h-4"></i> Novo</button>
+                    <button onclick="app.toggleProtocolList(true)" type="button" class="btn-primary"><i data-lucide="list" class="w-4 h-4"></i> Salvos</button>
+                </div>
+            </div>
+            
+            <div id="protocolo-builder" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div class="lg:col-span-2 space-y-6">
+                    <div class="card border-t-4 border-t-trico-primary">
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="input-label">Nome</label>
+                                <input type="text" id="proto-nome" class="input-std capitalize-words font-semibold text-trico-primary">
+                            </div>
+                            <div>
+                                <label class="input-label">Categoria</label>
+                                <input type="text" id="proto-categoria" class="input-std capitalize-words">
+                            </div>
+                            
+                            <div class="md:col-span-2">
+                                <label class="input-label">Descrição do Protocolo</label>
+                                <textarea id="proto-desc" class="input-std" rows="3"></textarea>
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 gap-4 mt-4 pt-4 border-t">
+                            <div>
+                                <label class="input-label">Indicação</label>
+                                <textarea id="proto-indicacao" class="input-std" rows="3" placeholder="Indicado para..."></textarea>
+                            </div>
+                            <div>
+                                <label class="input-label">Benefícios</label>
+                                <textarea id="proto-beneficios" class="input-std" rows="3" placeholder="Lista de benefícios..."></textarea>
+                            </div>
+                            <div>
+                                <label class="input-label">Consequências</label>
+                                <textarea id="proto-consequencias" class="input-std" rows="3" placeholder="Possíveis consequências..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="fases-container" class="space-y-6"></div>
+                    <button onclick="app.addFase()" type="button" class="w-full py-4 border-2 border-dashed border-trico-gold/30 rounded-xl text-trico-gold font-semibold hover:bg-trico-gold/5 transition-all flex items-center justify-center gap-2">
+                        <i data-lucide="plus-circle" class="w-6 h-6"></i> Adicionar Fase
+                    </button>
+                </div>
+                <div class="lg:sticky lg:top-24 h-fit space-y-4">
+                    <div class="card bg-trico-primary text-white">
+                        <h3 class="text-lg font-bold mb-4 flex items-center gap-2 text-trico-gold"><i data-lucide="receipt" class="w-5 h-5"></i> Resumo</h3>
+                        <div class="space-y-4">
+                            <div class="flex justify-between items-center py-2 border-b border-white/10">
+                                <span class="opacity-80">Duração</span>
+                                <span id="resumo-duracao" class="font-semibold">0 dias</span>
+                            </div>
+                            <div class="pt-2">
+                                <span class="opacity-80 text-sm block mb-1 text-trico-gold">Total</span>
+                                <div id="resumo-valor-final" class="text-4xl font-bold text-trico-gold">R$ 0,00</div>
+                            </div>
+                        </div>
+                        <button onclick="app.saveProtocolo()" type="button" class="w-full mt-6 bg-trico-gold hover:bg-trico-goldHover text-white py-3 rounded-lg font-bold flex items-center justify-center gap-2 transition-all">
+                            <i data-lucide="save" class="w-5 h-5"></i> Salvar
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="protocolo-list-view">
+                <div class="flex justify-end mb-4">
+                    <div class="relative w-full md:w-72">
+                        <i data-lucide="search" class="absolute left-3 top-3 w-5 h-5 text-gray-400"></i>
+                        <input type="search" id="protocolo-search" class="input-std pl-10" placeholder="Buscar protocolo..." oninput="app.setProtocoloSearch(this.value)">
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
+                    <table class="w-full text-left">
+                        <thead class="table-head">
+                            <tr>
+                                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Nome</th>
+                                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Categoria</th>
+                                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Fases</th>
+                                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase text-right">Valor Total</th>
+                                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase text-center w-28">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lista-protocolos-salvos" class="divide-y divide-gray-50"></tbody>
+                    </table>
+                    <div id="empty-protocolos" class="hidden p-8 text-center text-gray-400 italic">Nenhum protocolo salvo.</div>
+                </div>
+                
+                <div class="flex items-center justify-between mt-4">
+                    <div class="text-sm text-gray-600"><span id="protocolos-range"></span></div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" class="btn-secondary !px-2.5" onclick="app.changeProtocolosPage(-1)"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                        <span class="pill" id="protocolos-page-label">Página 1</span>
+                        <button type="button" class="btn-secondary !px-2.5" onclick="app.changeProtocolosPage(1)"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+                    </div>
+                </div>
+                </div>
+            </section>
+
+        <section id="view-procedimentos" class="hidden">
+            <div class="flex justify-between items-center mb-8">
+                <div>
+                    <h2 class="text-2xl font-bold text-trico-primary">Catálogo</h2>
+                    <p class="text-gray-500 text-sm">Gerencie serviços e combos</p>
+                </div>
+                <div class="relative w-full md:w-72">
+                    <i data-lucide="search" class="absolute left-3 top-3 w-5 h-5 text-gray-400"></i>
+                    <input type="search" id="proc-search" class="input-std pl-10" placeholder="Buscar..." oninput="app.handleProcSearch(this.value)">
+                </div>
+            </div>
+            <div class="flex mb-6 bg-gray-200/50 p-1 rounded-xl w-fit">
+                <button id="tab-simples-btn" onclick="app.toggleProcTab('simples')" type="button" class="px-6 py-2 rounded-lg font-medium text-sm transition-all bg-white text-trico-primary shadow-sm">Individuais</button>
+                <button id="tab-kits-btn" onclick="app.toggleProcTab('kits')" type="button" class="px-6 py-2 rounded-lg font-medium text-sm transition-all text-gray-500 hover:text-trico-primary">Kits</button>
+            </div>
+
+            <div id="tab-simples" class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div class="card h-fit lg:sticky lg:top-24">
+                    <h3 class="card-title" id="form-proc-title"><i data-lucide="plus-circle" class="w-5 h-5 text-trico-gold"></i><span>Novo</span></h3>
+                    <form id="form-proc-simples" class="space-y-4" onsubmit="event.preventDefault(); app.saveProc();">
+                        <input type="hidden" id="proc-id">
+                        <div>
+                            <label class="input-label">Nome</label>
+                            <input type="text" id="proc-nome" class="input-std capitalize-words" required>
+                        </div>
+                        <div>
+                            <label class="input-label">Descrição</label>
+                            <input type="text" id="proc-desc" class="input-std">
+                        </div>
+                        <div>
+                            <label class="input-label">Valor Avulso</label>
+                            <div class="relative">
+                                <span class="absolute left-3 top-2.5 text-gray-500 font-medium">R$</span>
+                                <input type="number" step="0.01" id="proc-valor-avulso" class="input-std pl-10" required>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="input-label">Desconto (%)</label>
+                                <input type="number" id="proc-desconto-perc" class="input-std" placeholder="0%">
+                            </div>
+                            <div>
+                                <label class="input-label font-bold">Valor Protocolo</label>
+                                <div class="relative">
+                                    <span class="absolute left-3 top-2.5 text-trico-gold font-bold">R$</span>
+                                    <input type="number" step="0.01" id="proc-valor-protocolo" class="input-std pl-10 font-bold text-trico-primary border-trico-gold/50 bg-trico-gold/5">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex gap-2 pt-2">
+                            <button type="submit" id="btn-save-proc" class="btn-primary flex-1"><i data-lucide="save" class="w-4 h-4"></i> Salvar</button>
+                            <button type="button" id="btn-cancel-proc" onclick="app.resetProcForm()" class="btn-secondary hidden">Cancelar</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="lg:col-span-2">
+                    <div class="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
+                        <table class="w-full text-left">
+                            <thead class="table-head">
+                                <tr>
+                                    <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Procedimento</th>
+                                    <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase text-right">Valor Avulso</th>
+                                    <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase text-right">Valor Protocolo</th>
+                                    <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase text-center w-24">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="lista-proc-simples" class="divide-y divide-gray-50"></tbody>
+                        </table>
+                        <div id="empty-procs" class="hidden p-8 text-center text-gray-400 italic">Nenhum.</div>
+                    </div>
+                </div>
+            </div>
+            <div id="tab-kits" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div class="card h-fit">
+                    <h3 class="card-title"><i data-lucide="package-plus" class="w-5 h-5 text-trico-gold"></i> Criar Kit</h3>
+                    <form id="form-kit" class="space-y-5" onsubmit="event.preventDefault(); app.saveKit();">
+                        <input type="hidden" id="kit-id">
+                        <div>
+                            <label class="input-label">Nome</label>
+                            <input type="text" id="kit-nome" class="input-std capitalize-words" required>
+                        </div>
+
+                        <div class="bg-gray-50 p-4 rounded-xl border border-gray-200">
+                            <label class="input-label mb-3 text-trico-primary">Composição</label>
+                            <div class="flex gap-2 mb-4">
+                                <select id="kit-add-select" class="input-std flex-[3]">
+                                    <option value="">Selecione...</option>
+                                </select>
+                                <input type="number" id="kit-add-qtd" class="input-std w-20 text-center" value="1" min="1">
+                                <button type="button" onclick="app.addItemToKit()" class="btn-secondary !px-3" title="Adicionar"><i data-lucide="plus" class="w-5 h-5"></i></button>
+                            </div>
+                            <ul id="kit-itens-list" class="space-y-2 mb-4 min-h-[80px]"></ul>
+                            <div class="border-t pt-4">
+                                <div class="flex justify-between text-sm mb-4">
+                                    <span class="text-gray-600">Soma (Avulso):</span>
+                                    <span id="kit-valor-original" class="font-bold">R$ 0,00</span>
+                                </div>
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="input-label text-xs">Desconto (%)</label>
+                                        <input type="number" id="kit-desconto-perc" class="input-std" placeholder="0%" oninput="app.calcularKitTotal()">
+                                    </div>
+                                    <div>
+                                        <label class="input-label text-xs font-bold">Valor Protocolo</label>
+                                        <div class="relative">
+                                            <span class="absolute left-3 top-2.5 text-trico-gold font-bold">R$</span>
+                                            <input type="number" step="0.01" id="kit-valor-protocolo" class="input-std pl-10 font-bold text-trico-primary border-trico-gold/50 bg-trico-gold/5">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-2 pt-2">
+                            <button type="submit" class="btn-primary flex-1"><i data-lucide="save" class="w-4 h-4"></i> Salvar</button>
+                            <button type="button" id="btn-cancel-kit" onclick="app.resetKitForm()" class="btn-secondary hidden">Cancelar</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="space-y-4">
+                    <div id="lista-kits" class="grid grid-cols-1 gap-4"></div>
+                    <div id="empty-kits" class="hidden p-8 text-center text-gray-400 italic card">Nenhum kit.</div>
+                </div>
+            </div>
+            </section>
+
+        <section id="view-configuracoes" class="hidden">
+            <div class="flex justify-between items-center mb-8">
+                <h2 class="text-2xl font-bold text-trico-primary">Configurações</h2>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div class="card">
+                    <h3 class="card-title"><i data-lucide="building-2" class="w-5 h-5 text-trico-gold"></i> Identidade</h3>
+                    <form class="space-y-4" onsubmit="event.preventDefault(); app.saveConfig();">
+                        <div>
+                            <label class="input-label">Nome</label>
+                            <input type="text" id="conf-nome" class="input-std capitalize-words">
+                        </div>
+                        <div>
+                            <label class="input-label">Logo URL</label>
+                            <input type="url" id="conf-logo" class="input-std" oninput="app.updateLogoPreview(this.value)">
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="input-label">Tel</label>
+                                <input type="text" id="conf-tel" class="input-std">
+                            </div>
+                            <div>
+                                <label class="input-label">WhatsApp</label>
+                                <input type="text" id="conf-wpp" class="input-std">
+                            </div>
+                        </div>
+                        <div class="pt-2 border-t mt-4">
+                            <label class="input-label text-trico-primary">Und Tatuapé</label>
+                            <input type="text" id="conf-end1" class="input-std">
+                        </div>
+                        <div>
+                            <label class="input-label text-trico-primary">Und Santana</label>
+                            <input type="text" id="conf-end2" class="input-std">
+                        </div>
+                        <button type="submit" class="btn-primary w-full mt-2">Salvar Configurações</button>
+                    </form>
+                </div>
+
+                <div class="card h-fit">
+                    <h3 class="card-title"><i data-lucide="stethoscope" class="w-5 h-5 text-trico-gold"></i> Corpo Clínico</h3>
+                    <form class="flex gap-2 mb-4" onsubmit="event.preventDefault(); app.addMedico();">
+                        <input type="text" id="medico-nome" class="input-std flex-[2] capitalize-words" placeholder="Nome" required>
+                        <input type="text" id="medico-crm" class="input-std flex-1" placeholder="CRM">
+                        <button type="submit" class="btn-primary !px-3" title="Adicionar"><i data-lucide="plus" class="w-5 h-5"></i></button>
+                    </form>
+                    <ul id="lista-medicos" class="divide-y divide-gray-100 max-h-[300px] overflow-y-auto pr-1"></ul>
+                    <div id="empty-medicos" class="hidden py-4 text-center text-gray-400 italic text-sm">Nenhum médico.</div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <div id="orc-add-item-modal" class="hidden fixed inset-0 bg-black/50 z-[60] flex justify-center items-start pt-20">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[80vh] flex flex-col">
+            <div class="flex justify-between items-center p-4 border-b">
+                <h3 class="text-lg font-semibold text-trico-primary">Adicionar Item ao Orçamento</h3>
+                <button onclick="app.closeAddItemModal()" type="button" class="btn-icon-danger"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="p-6 overflow-y-auto space-y-4">
+
+                <h4 class="font-semibold text-trico-gold">Protocolos Salvos</h4>
+                <div id="orc-modal-lista-protocolos" class="space-y-2"></div>
+                <div id="empty-modal-protocolos" class="text-xs text-gray-400 italic">Nenhum protocolo cadastrado.</div>
+                
+                <h4 class="font-semibold text-trico-gold pt-4 border-t">Kits e Combos</h4>
+                <div id="orc-modal-lista-kits" class="space-y-2"></div>
+                <div id="empty-modal-kits" class="text-xs text-gray-400 italic">Nenhum kit cadastrado.</div>
+
+                <h4 class="font-semibold text-trico-gold pt-4 border-t">Procedimentos Individuais</h4>
+                <div id="orc-modal-lista-procs" class="space-y-2"></div>
+                <div id="empty-modal-procs" class="text-xs text-gray-400 italic">Nenhum procedimento cadastrado.</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="orc-edit-fase-modal" class="hidden fixed inset-0 bg-black/50 z-[70] flex justify-center items-start pt-20">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-3xl max-h-[80vh] flex flex-col">
+            <div class="flex justify-between items-center p-4 border-b">
+                <h3 class="text-lg font-semibold text-trico-primary" id="orc-edit-fase-title">Editando Fase</h3>
+                <button onclick="app.closeEditFaseModal()" type="button" class="btn-icon-danger"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            
+            <div class="p-6 overflow-y-auto space-y-4">
+                <div class="space-y-2" id="orc-edit-fase-itens">
+                    </div>
+                <div id="orc-edit-fase-empty" class="text-center text-gray-400 p-6 border border-dashed rounded-lg hidden">
+                    Esta fase está vazia.
+                </div>
+
+                <div class="pt-4 border-t">
+                    <label class="input-label mb-2">Adicionar novo item à fase:</label>
+                    <div class="flex gap-2">
+                        <select id="orc-edit-fase-select" class="input-std flex-1">
+                            </select>
+                        <button onclick="app.addItemToFaseInOrcamento()" type="button" class="btn-primary !px-3" title="Adicionar"><i data-lucide="plus" class="w-5 h-5"></i></button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 bg-gray-50 border-t flex justify-end">
+                <button onclick="app.closeEditFaseModal()" type="button" class="btn-primary">Concluir Edição</button>
+            </div>
+        </div>
+    </div>
+    <div id="print-view" class="hidden fixed inset-0 bg-gray-800/90 z-[100] p-8 overflow-y-auto">
+        
+        <div id="print-controls" class="fixed top-4 right-4 flex flex-col gap-2 z-[110]">
+            <button onclick="app.iniciarImpressao()" type="button" class="btn-primary !px-3"><i data-lucide="printer" class="w-5 h-5"></i></button>
+            <button onclick="app.fecharImpressao()" type="button" class="btn-secondary !bg-white/90 !px-3"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+
+        <div class="page page-break">
+            <div class="content">
+
+                <header class="header">
+                    <div class="header-left">
+                        <img id="mp-logo-img" src="" alt="TricoMaster Medicina Capilar">
+                    </div>
+                    <div class="header-right" id="mp-header-info">
+                        </div>
+                </header>
+
+                <div class="divider"></div>
+
+                <section class="section">
+                    <div class="info-grid">
+                        <div>
+                            <div class="info-row">
+                                <span class="label">Data: </span>
+                                <span id="mp-data">__/__/____</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="label">Paciente: </span>
+                                <span id="mp-paciente">Nome do Paciente</span>
+                            </div>
+                        </div>
+                        <div style="text-align:right;">
+                            <div class="info-row">
+                                <span class="label">Médico(a): </span>
+                                <span id="mp-medico">Nome do Médico</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="label">CRM: </span>
+                                <span id="mp-crm">CRM-000000</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <div class="divider"></div>
+
+                <section class="section">
+                    <h1 id="mp-protocolo-nome">Nome do Protocolo</h1>
+                    <p id="mp-protocolo-descricao" class="mt-4">
+                        Descrição breve e objetiva...
+                    </p>
+                </section>
+
+                <section class="section">
+                    <div class="section-title">Indicação</div>
+                    <div class="highlight-box" id="mp-indicacao">
+                        </div>
+                </section>
+
+                <section class="section">
+                    <div class="section-title">Benefícios do Tratamento</div>
+                    <div class="highlight-box" id="mp-beneficios">
+                        </div>
+                </section>
+
+                <section class="section">
+                    <div class="section-title">Consequências de Não Tratar</div>
+                    <div class="highlight-box" id="mp-consequencias">
+                        </div>
+                </section>
+                
+            </div>
+
+            <div class="footer">
+                <span>TricoMaster Medicina Capilar</span>
+                <span>Página 1</span>
+            </div>
+        </div>
+
+        <div class="page page-break">
+            <div class="content">
+
+                <header class="header">
+                    <div class="header-left">
+                        <img id="mp-logo-img-p2" src="" alt="TricoMaster Medicina Capilar">
+                    </div>
+                    <div class="header-right" id="mp-header-info-p2">
+                        </div>
+                </header>
+
+                <div class="divider"></div>
+
+                <section class="section">
+                    <h2 id="mp-porque-tricomaster-title">POR QUE ESCOLHER A TRICOMASTER</h2>
+                    <div class="highlight-box" id="mp-porque-tricomaster">
+                        <ul class="reasons-list">
+                            <li><strong>Excelência em Medicina Capilar</strong><br>10 anos de experiência combinando ciência, tecnologia e atendimento humano de qualidade excepcional.</li>
+                            <li><strong>Equipe Médica Altamente Qualificada</strong><br>Especialistas em Tricologia Médica com ampla experiência e dedicação ao cuidado capilar de excelência.</li>
+                            <li><strong>Tecnologias de Ponta</strong><br>Equipamentos modernos e protocolos baseados em evidências científicas reconhecidas internacionalmente.</li>
+                            <li><strong>Tratamento Personalizado</strong><br>Cada protocolo é único e desenvolvido exclusivamente para as necessidades específicas de cada paciente.</li>
+                            <li><strong>Resultados Reais</strong><br>Pacientes satisfeitos e transformados ao longo de uma década de excelência e dedicação.</li>
+                        </ul>
+                    </div>
+                </section>
+                </div>
+
+            <div class="footer">
+                <span>TricoMaster Medicina Capilar</span>
+                <span>Página 2</span>
+            </div>
+        </div>
+        
+        <div class="page page-break">
+            <div class="content">
+
+                <header class="header">
+                    <div class="header-left">
+                        <img id="mp-logo-img-p3" src="" alt="TricoMaster Medicina Capilar">
+                    </div>
+                    <div class="header-right" id="mp-header-info-p3">
+                        </div>
+                </header>
+
+                <div class="divider"></div>
+                
+                <section class="section">
+                    <h2 id="mp-tratamento-nome-resumo">Nome do Protocolo</h2>
+                    <p class="summary-line">
+                        <span id="mp-num-fases">...</span>
+                        <span id="mp-num-procedimentos">...</span>
+                        <span id="mp-tempo-total">...</span>
+                    </p>
+                </section>
+                <section class="phases-container" id="mp-fases">
+                    </section>
+
+            </div>
+
+            <div class="footer">
+                <span>TricoMaster Medicina Capilar</span>
+                <span>Página 3</span>
+            </div>
+        </div>
+
+        <div class="page">
+            <div class="content">
+
+                <header class="header">
+                    <div class="header-left">
+                        <img id="mp-logo-img-p4" src="" alt="TricoMaster Medicina Capilar">
+                    </div>
+                    <div class="header-right" id="mp-header-info-p4">
+                        </div>
+                </header>
+
+                <div class="divider"></div>
+
+                <section class="section">
+                    <h2>O Investimento na Sua Transformação</h2>
+                    <p>
+                        A tabela abaixo apresenta o valor estimado de cada fase se realizada de forma avulsa,
+                        comparado ao valor dentro do protocolo TricoMaster.
+                    </p>
+
+                    <table class="comparison-table" id="mp-tabela-comparativo">
+                        </table>
+
+                    <div class="comparison-footer">
+                        <div class="total-saving">
+                            Economia Total Estimada: <span id="mp-economia-total">R$ 0,00</span>
+                        </div>
+                        <div class="total-protocol">
+                            Valor Final do Protocolo: <span id="mp-valor-final">R$ 0,00</span>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="closing-section">
+                    <div class="closing-title">Investir no Tratamento é Investir em Você</div>
+                    <p class="closing-text">
+                        Tratar o cabelo vai muito além da estética.<br>
+                        É um investimento profundo em sua autoestima, confiança e qualidade de vida.<br>
+                        Quando você se olha no espelho e vê cabelos fortes, saudáveis e volumosos,
+                        você se sente livre para se cuidar e se olhar com orgulho,
+                        redescobrindo a alegria de se valorizar todos os dias.<br>
+                    </p>
+                </section>
+
+            </div>
+
+            <div class="footer">
+                <span>TricoMaster Medicina Capilar</span>
+                <span>Página 4</span>
+            </div>
+        </div>
+
+    </div>
+    <script src="app.js"></script>
+</body>
+</html>
