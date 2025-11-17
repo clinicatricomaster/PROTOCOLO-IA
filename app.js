@@ -1,10 +1,9 @@
 /*
- * TricoMaster Manager v5.0 - Mídia Print Edition
- * - NOVO: Layout de impressão profissional (mdia.html)
- * - NOVO: Função app.gerarImpressao reescrita para popular o novo layout
- * - NOVO: Edição e Duplicação de fases dentro do editor de orçamento
- * - NOVO: Campo "Categoria" em Protocolos
- * - (Mantém todas as correções e recursos da v4.x)
+ * TricoMaster Manager v5.6 - Sincronização de Preços
+ * - NOVO (v5.6): Sincronização de preços do Catálogo -> Protocolos
+ * - NOVO (v5.6): Sincronização de preços Procedimento -> Kit -> Protocolo
+ * - NOVO (v5.6): Botão "Duplicar Protocolo"
+ * - (Mantém todas as correções e recursos da v5.5)
  */
 
 // 'auth' e 'db' são definidos no index.html
@@ -166,8 +165,8 @@ app.handleLogout = () => {
 // -----------------------------------------------------------------------------
 
 /**
- * [FUNÇÃO ATUALIZADA v4.0.1]
- * - Adiciona lógica de migração para atualizar dados v3.9 -> v4.0
+ * [FUNÇÃO ATUALIZADA v5.6]
+ * - Adiciona lógica de migração para Kits (descontoPerc)
  */
 app.loadDataFromFirebase = async () => {
     if (!uiState.userDocRef) return;
@@ -184,19 +183,17 @@ app.loadDataFromFirebase = async () => {
                 config: { ...appData.config, ...(data.config || {}) }
             };
             
-            // ▼▼▼ LÓGICA DE MIGRAÇÃO v4.0.1 ▼▼▼
+            // ▼▼▼ LÓGICA DE MIGRAÇÃO ▼▼▼
             let needsUpdate = false; 
 
             // 1. Migra Procedimentos (valor -> valorAvulso/valorProtocolo)
             if (appData.procedimentos && appData.procedimentos.length > 0) {
                 appData.procedimentos.forEach(p => {
-                    // Se 'valor' existe E 'valorAvulso' não existe, é um dado antigo
                     if (p.valor !== undefined && p.valorAvulso === undefined) {
-                        // Achamos um procedimento v3.9
                         p.valorAvulso = p.valor;
-                        p.valorProtocolo = p.valor; // Default: 1-para-1
+                        p.valorProtocolo = p.valor;
                         p.descontoPerc = 0;
-                        delete p.valor; // Remove o campo antigo
+                        delete p.valor;
                         needsUpdate = true;
                     }
                 });
@@ -206,11 +203,21 @@ app.loadDataFromFirebase = async () => {
             if (appData.kits && appData.kits.length > 0) {
                 appData.kits.forEach(k => {
                     if (k.valorFinal !== undefined && k.valorProtocolo === undefined) {
-                        // Achamos um kit v3.9
                         k.valorProtocolo = k.valorFinal;
-                        delete k.valorFinal; // Remove o campo antigo
+                        delete k.valorFinal;
                         needsUpdate = true;
                     }
+                    
+                    // ▼▼▼ NOVO v5.6: Adiciona 'descontoPerc' aos kits antigos ▼▼▼
+                    if (k.descontoPerc === undefined) {
+                        if (k.valorOriginal > 0) {
+                            k.descontoPerc = ((k.valorOriginal - k.valorProtocolo) / k.valorOriginal) * 100;
+                        } else {
+                            k.descontoPerc = 0;
+                        }
+                        needsUpdate = true;
+                    }
+                    // ▲▲▲ FIM DA MUDANÇA ▲▲▲
                 });
             }
             
@@ -220,7 +227,7 @@ app.loadDataFromFirebase = async () => {
                     if (o.itens && o.itens.length > 0) {
                         o.itens.forEach(item => {
                             if (item.desligado === undefined) {
-                                item.desligado = false; // Adiciona novo campo
+                                item.desligado = false; 
                                 needsUpdate = true;
                             }
                         });
@@ -232,7 +239,7 @@ app.loadDataFromFirebase = async () => {
             if (appData.protocolos && appData.protocolos.length > 0) {
                  appData.protocolos.forEach(p => {
                     if (p.categoria === undefined) {
-                        p.categoria = ''; // Adiciona novo campo
+                        p.categoria = ''; 
                         needsUpdate = true;
                     }
                  });
@@ -241,7 +248,7 @@ app.loadDataFromFirebase = async () => {
 
             // Se migramos algo, salva os dados atualizados de volta no Firebase
             if (needsUpdate) {
-                console.warn("MIGRAÇÃO v4.4: Atualizando estrutura de dados no Firebase.");
+                console.warn("MIGRAÇÃO v5.6: Atualizando estrutura de dados no Firebase.");
                 // Salva a estrutura de dados completa e atualizada
                 await uiState.userDocRef.set(appData); 
             }
@@ -465,7 +472,7 @@ app.renderAll = () => {
 };
 
 // =============================================================================
-// SEÇÃO DE ORÇAMENTOS (ATUALIZADA v4.3)
+// SEÇÃO DE ORÇAMENTOS (ATUALIZADA v5.5)
 // =============================================================================
 
 // -----------------------------------------------------------------------------
@@ -527,9 +534,9 @@ app.getFilteredOrcamentos = () => {
 };
 
 /**
- * [FUNÇÃO ATUALIZADA v4.3]
+ * [FUNÇÃO ATUALIZADA v5.5]
  * - Adiciona botão "Visualizar" (ícone 'eye')
- * - Fontes do ID e Protocolo padronizadas (v4.2)
+ * - Adiciona botão "Imprimir Resumo" (ícone 'printer')
  */
 app.renderOrcamentosList = () => {
     const corpoTabela = document.getElementById('lista-orcamentos');
@@ -554,10 +561,8 @@ app.renderOrcamentosList = () => {
 
     let html = '';
     itensPagina.forEach((o) => {
-        // MUDANÇA 1: Formato de data (sem hora)
         const dataFmt = new Date(o.data).toLocaleDateString('pt-BR');
         
-        // MUDANÇA 2: Pega nomes de protocolos
         const protocolosNoOrc = o.itens
             .filter(i => i.tipo === 'protocolo_header')
             .map(i => i.nome);
@@ -573,7 +578,8 @@ app.renderOrcamentosList = () => {
                 <td class="px-6 py-3 text-right font-semibold text-trico-primary">R$ ${o.valorFinal.toFixed(2)}</td>
                 <td class="px-6 py-3 text-center">
                     <div class="flex justify-center gap-2">
-                        <button type="button" class="btn-icon" title="Visualizar" onclick="app.abrirVisualizacao('${o.id}')"><i data-lucide="eye" class="w-4 h-4"></i></button>
+                        <button type="button" class="btn-icon" title="Imprimir Resumo" onclick="app.abrirVisualizacao('${o.id}', true)"><i data-lucide="printer" class="w-4 h-4"></i></button>
+                        <button type="button" class="btn-icon" title="Visualizar Completo" onclick="app.abrirVisualizacao('${o.id}', false)"><i data-lucide="eye" class="w-4 h-4"></i></button>
                         <button type="button" class="btn-icon" title="Editar" onclick="app.loadOrcamento('${o.id}')"><i data-lucide="pencil" class="w-4 h-4"></i></button>
                         <button type="button" class="btn-icon-danger" title="Excluir" onclick="app.deleteOrcamento('${o.id}')"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                     </div>
@@ -780,7 +786,7 @@ app.addItemToOrcamento = (tipo, id) => {
 };
 
 /**
- * [FUNÇÃO ATUALIZADA v4.5]
+ * [FUNÇÃO ATUALIZADA v5.2]
  * - Layout da Fase alterado (Fase 1 | Nome | 30 dias)
  * - Adicionados botões de Editar e Duplicar Fase
  */
@@ -838,7 +844,7 @@ app.renderOrcamentoCart = () => {
             div.className = 'fase-header-item'; 
             if(item.desligado) div.classList.add('opacity-50');
 
-            // ▼▼▼ ALTERAÇÃO v4.5: Novo layout da fase e botões ▼▼▼
+            // ▼▼▼ ALTERAÇÃO v5.2: Novo layout da fase com | ▼▼▼
             const faseIndex = faseIndices.get(item.faseId) || '?';
             const faseTexto = `Fase ${faseIndex} | ${item.nome} | ${item.duracao || '?'} dias`;
 
@@ -1494,6 +1500,7 @@ app.saveProc = async () => {
     if (!nome) return alert('O nome é obrigatório.');
 
     const proc = { id: id || app.generateId(), nome, desc, valorAvulso, valorProtocolo, descontoPerc };
+    let idParaSalvar = proc.id;
 
     if(id) { 
         const indice = appData.procedimentos.findIndex(x => x.id == id); 
@@ -1502,9 +1509,42 @@ app.saveProc = async () => {
         appData.procedimentos.push(proc); 
     } 
     
+    // ▼▼▼ NOVO v5.6: Sincronização em Cascata ▼▼▼
+    let kitsAtualizados = app.syncKitPricesFromProc(idParaSalvar, valorProtocolo);
+    let protosAtualizadosProc = app.syncProtocolPrices('proc', idParaSalvar, valorProtocolo);
+    let protosAtualizadosKit = false;
+
+    if (kitsAtualizados.length > 0) {
+        // Encontra o kit atualizado e sincroniza protocolos com o *novo* valor do kit
+        kitsAtualizados.forEach(kitId => {
+            const kit = appData.kits.find(k => k.id === kitId);
+            if (kit) {
+                const kitProtosUpdated = app.syncProtocolPrices('kit', kit.id, kit.valorProtocolo);
+                if (kitProtosUpdated) protosAtualizadosKit = true;
+            }
+        });
+    }
+    // ▲▲▲ FIM DA MUDANÇA ▲▲▲
+    
     app.resetProcForm(); 
     app.renderProcedimentos(); 
-    await app.saveCollection('procedimentos'); // Salva no DB
+    await app.saveCollection('procedimentos'); // Salva procedimentos
+
+    // ▼▼▼ NOVO v5.6: Salva coleções atualizadas e mostra alerta ▼▼▼
+    let savedCollections = [];
+    if (kitsAtualizados.length > 0) {
+        await app.saveCollection('kits');
+        savedCollections.push(`${kitsAtualizados.length} Kit(s)`);
+    }
+    if (protosAtualizadosProc || protosAtualizadosKit) {
+        await app.saveCollection('protocolos');
+        savedCollections.push('Protocolos');
+    }
+
+    if (savedCollections.length > 0) {
+        alert(`Procedimento salvo! ${savedCollections.join(' e ')} foram atualizados.`);
+    }
+    // ▲▲▲ FIM DA MUDANÇA ▲▲▲
 };
 
 app.editProc = (id) => { 
@@ -1562,14 +1602,15 @@ app.addItemToKit = () => {
     const proc = appData.procedimentos.find(x => x.id === procedimentoId); 
     if (!proc) return;
     
-    // USA 'valorAvulso' no cálculo
+    // ▼▼▼ CORREÇÃO v5.6: Usa 'valorProtocolo' do procedimento, não 'valorAvulso' ▼▼▼
     uiState.kitEmEdicao.itens.push({
         procId: proc.id, 
         nome: proc.nome, 
-        valorUnitario: proc.valorAvulso, 
+        valorUnitario: proc.valorProtocolo, // Usa o valor de protocolo
         qtd: quantidade, 
-        totalItem: proc.valorAvulso * quantidade
+        totalItem: proc.valorProtocolo * quantidade // Calcula com valor de protocolo
     }); 
+    // ▲▲▲ FIM DA CORREÇÃO ▲▲▲
     
     app.renderKitItens(); 
     app.calcularKitTotal(); 
@@ -1603,8 +1644,11 @@ app.removeItemKit = (indice) => {
 
 // --- NOVAS FUNÇÕES DE CÁLCULO v4.0 ---
 app.calcularKitTotal = () => { 
+    // ▼▼▼ CORREÇÃO v5.6: 'soma' agora é baseada em 'valorUnitario' (que é o valorProtocolo) ▼▼▼
     const soma = uiState.kitEmEdicao.itens.reduce((acc, i) => acc + i.totalItem, 0); 
     document.getElementById('kit-valor-original').textContent = `R$ ${soma.toFixed(2)}`; 
+    // ▲▲▲ FIM DA CORREÇÃO ▲▲▲
+
     const desconto = parseFloat(document.getElementById('kit-desconto-perc')?.value) || 0; 
     // Atualiza o 'Valor Protocolo'
     document.getElementById('kit-valor-protocolo').value = (soma * (1 - (desconto / 100))).toFixed(2); 
@@ -1630,16 +1674,19 @@ app.saveKit = async () => {
     
     const textoOriginal = document.getElementById('kit-valor-original').textContent || 'R$ 0,00';
     const valorOriginal = parseFloat(textoOriginal.replace(/[R$\s]/g,'').replace(',', '.')) || 0;
-    // Lê do 'kit-valor-protocolo'
+    
     const valorProtocolo = parseFloat(document.getElementById('kit-valor-protocolo').value || '0') || 0;
+    const descontoPerc = parseFloat(document.getElementById('kit-desconto-perc').value || '0') || 0;
 
     const kit = {
         id: id || app.generateId(),
         nome: nome,
         itens: uiState.kitEmEdicao.itens,
         valorOriginal: valorOriginal,
-        valorProtocolo: valorProtocolo // Salva 'valorProtocolo'
+        valorProtocolo: valorProtocolo,
+        descontoPerc: descontoPerc // Salva o desconto
     };
+    let idParaSalvar = kit.id;
 
     if(id) {
         const indice = appData.kits.findIndex(k => k.id === id);
@@ -1648,9 +1695,22 @@ app.saveKit = async () => {
         appData.kits.push(kit);
     }
     
+    // ▼▼▼ NOVO v5.6: Sincroniza preços dos protocolos ▼▼▼
+    const protocolsUpdated = app.syncProtocolPrices('kit', idParaSalvar, kit.valorProtocolo);
+    // ▲▲▲ FIM DA MUDANÇA ▲▲▲
+    
     app.resetKitForm();
     app.renderKits(); 
     await app.saveCollection('kits');
+    
+    // ▼▼▼ NOVO v5.6: Salva protocolos se foram atualizados ▼▼▼
+    let alertMsg = 'Kit salvo!';
+    if (protocolsUpdated) {
+        await app.saveCollection('protocolos');
+        alertMsg += ' Os protocolos salvos que usam este item foram atualizados.';
+    }
+    alert(alertMsg);
+    // ▲▲▲ FIM DA MUDANÇA ▲▲▲
 };
 
 app.renderKits = () => { 
@@ -1698,9 +1758,9 @@ app.editKit = (id) => {
     document.getElementById('kit-valor-protocolo').value = kit.valorProtocolo.toFixed(2);
     document.getElementById('kit-valor-original').textContent = `R$ ${kit.valorOriginal.toFixed(2)}`;
     
-    // Calcula desconto percentual
-    const descontoPerc = kit.valorOriginal > 0 ? ((kit.valorOriginal - kit.valorProtocolo) / kit.valorOriginal) * 100 : 0;
-    document.getElementById('kit-desconto-perc').value = descontoPerc.toFixed(1);
+    // ▼▼▼ CORREÇÃO v5.6: Usa o 'descontoPerc' salvo ▼▼▼
+    document.getElementById('kit-desconto-perc').value = kit.descontoPerc || 0;
+    // ▲▲▲ FIM DA CORREÇÃO ▲▲▲
 
     // Carrega itens para o editor
     uiState.kitEmEdicao = JSON.parse(JSON.stringify(kit));
@@ -1725,6 +1785,79 @@ app.deleteKit = async (id) => {
         app.renderKits(); 
         await app.saveCollection('kits');
     } 
+};
+
+// -----------------------------------------------------------------------------
+// SINCRONIZAÇÃO DE PREÇOS (NOVO v5.6)
+// -----------------------------------------------------------------------------
+
+/**
+ * [NOVA FUNÇÃO v5.6]
+ * Sincroniza os preços de *Kits* quando um *Procedimento* é atualizado.
+ * @param {string} procId - O ID do procedimento que foi atualizado.
+ * @param {number} novoValorProc - O novo valorProtocolo do procedimento.
+ * @returns {Array<string>} - Retorna uma lista de IDs de kits que foram atualizados.
+ */
+app.syncKitPricesFromProc = (procId, novoValorProc) => {
+    const kitsAtualizados = [];
+
+    appData.kits.forEach(kit => {
+        let kitPriceHasChanged = false;
+        let novoValorOriginalKit = 0;
+
+        kit.itens.forEach(item => {
+            // Se o item no kit corresponde ao procedimento atualizado
+            if (item.procId === procId) {
+                if (item.valorUnitario !== novoValorProc) {
+                    item.valorUnitario = novoValorProc;
+                    kitPriceHasChanged = true;
+                }
+            }
+            item.totalItem = item.valorUnitario * item.qtd;
+            novoValorOriginalKit += item.totalItem;
+        });
+
+        // Se o preço de um item mudou, recalcula o preço final do kit
+        if (kitPriceHasChanged) {
+            kit.valorOriginal = novoValorOriginalKit;
+            // Recalcula o valor de protocolo mantendo o desconto salvo
+            kit.valorProtocolo = kit.valorOriginal * (1 - ((kit.descontoPerc || 0) / 100));
+            kitsAtualizados.push(kit.id);
+        }
+    });
+
+    return kitsAtualizados; // Retorna IDs dos kits afetados
+};
+
+
+/**
+ * [NOVA FUNÇÃO v5.6]
+ * Sincroniza os preços dos Protocolos Salvos quando um Procedimento ou Kit é atualizado.
+ * @param {string} tipo - 'proc' ou 'kit'
+ * @param {string} itemId - O ID do procedimento ou kit que foi atualizado.
+ * @param {number} novoValor - O novo valorProtocolo.
+ * @returns {boolean} - Retorna true se algum protocolo foi de fato atualizado.
+ */
+app.syncProtocolPrices = (tipo, itemId, novoValor) => {
+    let protocolsUpdated = false;
+    const keyToFind = (tipo === 'proc') ? 'procId' : 'kitId';
+
+    appData.protocolos.forEach(protocolo => {
+        protocolo.fases.forEach(fase => {
+            fase.itens.forEach(item => {
+                // Se o item na fase corresponde ao item atualizado
+                if (item.tipo === tipo && item[keyToFind] === itemId) {
+                    // Se o valor for diferente, atualiza
+                    if (item.valorUnitario !== novoValor) {
+                        item.valorUnitario = novoValor;
+                        protocolsUpdated = true;
+                    }
+                }
+            });
+        });
+    });
+
+    return protocolsUpdated;
 };
 
 // -----------------------------------------------------------------------------
@@ -2018,8 +2151,9 @@ app.getFilteredProtocolos = () => {
 // ▲▲▲ FIM DAS NOVAS FUNÇÕES ▲▲▲
 
 /**
- * [FUNÇÃO ATUALIZADA v4.4]
+ * [FUNÇÃO ATUALIZADA v5.6]
  * - Exibe 'categoria' no lugar de 'desc'
+ * - Adiciona botão "Duplicar"
  */
 app.renderProtocolList = () => { 
     const container = document.getElementById('lista-protocolos-salvos'); // Agora é um <tbody>
@@ -2057,6 +2191,7 @@ app.renderProtocolList = () => {
             <td class="px-6 py-3 text-sm text-gray-800 font-semibold text-right">R$ ${total.toFixed(2)}</td>
             <td class="px-6 py-3 text-center">
                 <div class="flex justify-center gap-2">
+                    <button class="btn-icon" type="button" title="Duplicar" onclick="event.stopPropagation(); app.duplicarProtocolo('${p.id}')"><i data-lucide="copy" class="w-4 h-4"></i></button>
                     <button class="btn-icon" type="button" title="Editar" onclick="app.loadProtocolo('${p.id}')"><i data-lucide="pencil" class="w-4 h-4"></i></button>
                     <button onclick="event.stopPropagation(); app.deleteProtocolo('${p.id}')" class="btn-icon-danger" type="button" title="Excluir"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                 </div>
@@ -2101,6 +2236,30 @@ app.loadProtocolo = (id) => {
     app.updateProtocoloSummary(); 
     app.toggleProtocolList(false); // Mostra o builder
 };
+
+/**
+ * [NOVA FUNÇÃO v5.6]
+ * Duplica um protocolo salvo.
+ */
+app.duplicarProtocolo = async (id) => {
+    const original = appData.protocolos.find(p => p.id === id);
+    if (!original) return;
+
+    // Cria uma cópia profunda
+    const copia = JSON.parse(JSON.stringify(original));
+    
+    // Modifica a cópia
+    copia.id = app.generateId();
+    copia.nome = `${original.nome} (Cópia)`;
+
+    // Adiciona ao array
+    appData.protocolos.push(copia);
+    
+    // Atualiza a UI e o DB
+    app.renderProtocolList();
+    await app.saveCollection('protocolos');
+};
+
 
 app.deleteProtocolo = async (id) => { 
     if(confirm('Excluir protocolo?')) { 
@@ -2376,7 +2535,7 @@ window.app = app;
 document.addEventListener('DOMContentLoaded', app.init);
 
 // =============================================================================
-// SEÇÃO DE IMPRESSÃO (v5.2 - Mídia Print CORRIGIDO)
+// SEÇÃO DE IMPRESSÃO (v5.5 - Mídia Print CORRIGIDO)
 // =============================================================================
 
 /**
@@ -2397,31 +2556,40 @@ app.iniciarImpressao = () => {
 };
 
 /**
- * Ponto de entrada: Busca o orçamento, chama o gerador e abre a tela.
+ * [FUNÇÃO ATUALIZADA v5.5]
+ * Ponto de entrada: Adiciona classe 'summary-mode' se for resumido.
  * @param {string} orcamentoId - O ID do orçamento a ser visualizado.
+ * @param {boolean} isResumido - Flag para impressão resumida.
  */
-app.abrirVisualizacao = (orcamentoId) => {
+app.abrirVisualizacao = (orcamentoId, isResumido = false) => {
     const orcamento = appData.orcamentos.find(o => o.id === orcamentoId);
     if (!orcamento) {
         alert('Erro: Orçamento não encontrado.');
         return;
     }
 
+    const printView = document.getElementById('print-view');
+    if (!printView) return;
+
+    // ▼▼▼ NOVO v5.5: Adiciona/Remove classe para modo resumido ▼▼▼
+    if (isResumido) {
+        printView.classList.add('summary-mode');
+    } else {
+        printView.classList.remove('summary-mode');
+    }
+    // ▲▲▲ FIM DA MUDANÇA ▲▲▲
+
     // Chama a função principal para construir o HTML
     app.gerarImpressao(orcamento);
 
     // Mostra a tela de impressão
-    const printView = document.getElementById('print-view');
-    if (printView) {
-        printView.classList.remove('hidden');
-    }
+    printView.classList.remove('hidden');
     
-    // Atualiza ícones (se houver algum na tela de impressão)
     app.refreshIcons();
 };
 
 /**
- * [FUNÇÃO REESCRITA v5.2]
+ * [FUNÇÃO REESCRITA v5.5]
  * Constrói o HTML do layout 'mdia.html' com base nos dados do orçamento.
  * @param {object} orcamento - O objeto do orçamento salvo.
  */
@@ -2460,7 +2628,7 @@ app.gerarImpressao = (orcamento) => {
 
     // --- PÁGINA 1: Capa e Informações ---
     
-    // Headers (repetidos em todas as páginas)
+    // Headers (Páginas 1 e 4)
     const headerInfoHtml = `
         <strong>${config.nome || 'TricoMaster'}</strong><br>
         ${config.end1 || ''}<br>
@@ -2468,9 +2636,17 @@ app.gerarImpressao = (orcamento) => {
         Telefone: ${config.tel || ''}<br>
         WhatsApp: ${config.wpp || ''}
     `;
-    // Define o logo e header em todas as páginas
-    ['mp-logo-img', 'mp-logo-img-p2', 'mp-logo-img-p3', 'mp-logo-img-p4'].forEach(id => setLogo(id, config.logoUrl));
-    ['mp-header-info', 'mp-header-info-p2', 'mp-header-info-p3', 'mp-header-info-p4'].forEach(id => setHtml(id, headerInfoHtml));
+    // Define o logo e header
+    setLogo('mp-logo-img', config.logoUrl);
+    setHtml('mp-header-info', headerInfoHtml);
+    setLogo('mp-logo-img-p4', config.logoUrl);
+    setHtml('mp-header-info-p4', headerInfoHtml);
+    
+    // Logos das páginas 2 e 3 (que podem ser escondidas)
+    setLogo('mp-logo-img-p2', config.logoUrl);
+    setHtml('mp-header-info-p2', headerInfoHtml);
+    setLogo('mp-logo-img-p3', config.logoUrl);
+    setHtml('mp-header-info-p3', headerInfoHtml);
 
 
     // Dados do Paciente/Médico
@@ -2481,24 +2657,23 @@ app.gerarImpressao = (orcamento) => {
 
     // Dados do Protocolo (Capa)
     set('mp-protocolo-nome', nomeProtocolo);
-    set('mp-protocolo-descricao', descProtocolo); // v5.1: A descrição agora tem a barra dourada
+    set('mp-protocolo-descricao', descProtocolo); 
 
     // Textos do Protocolo
     set('mp-indicacao', protoOriginal ? protoOriginal.indicacao : 'Não especificado.');
     set('mp-beneficios', protoOriginal ? protoOriginal.beneficios : 'Não especificado.');
     set('mp-consequencias', protoOriginal ? protoOriginal.consequencias : 'Não especificado.');
     
-    // Texto "Por que..." agora é estático no HTML da Página 2.
+    // Texto "Por que..." é estático no HTML da Página 2.
 
     
-    // --- PÁGINA 2: Resumo e Fases ---
-    set('mp-tratamento-nome-resumo', nomeProtocolo);
+    // --- PÁGINA 3: Resumo e Fases ---
+    set('mp-tratamento-nome-resumo', nomeProtocolo); 
 
     const fases = orcamento.itens.filter(i => i.tipo === 'fase' && !i.desligado);
     const itensValidos = orcamento.itens.filter(i => (i.tipo === 'proc' || i.tipo === 'kit') && !i.desligado);
 
     let fasesHtml = '';
-    // ▼▼▼ CORREÇÃO v5.2: Capitalização dos cabeçalhos da tabela ▼▼▼
     let tabelaHtml = `
         <thead>
             <tr>
@@ -2509,7 +2684,6 @@ app.gerarImpressao = (orcamento) => {
         </thead>
         <tbody>
     `;
-    // ▲▲▲ FIM DA CORREÇÃO ▲▲▲
 
     if (fases.length > 0) {
         // --- LÓGICA PARA ORÇAMENTO BASEADO EM FASES ---
@@ -2524,12 +2698,21 @@ app.gerarImpressao = (orcamento) => {
             let subtotalProtocolo = 0;
             let itensHtml = '<ul>';
             
+            // ▼▼▼ CORREÇÃO v5.5: Adiciona composição do kit ▼▼▼
             itensDaFase.forEach(item => {
-                itensHtml += `<li>${item.qtd}x ${item.nome}</li>`;
+                itensHtml += `<li>${item.qtd}x ${item.nome}`;
+                // Se for kit, adiciona composição
+                if (item.tipo === 'kit' && item.composicao && item.composicao.length > 0) {
+                    const composicaoStr = item.composicao.map(comp => `${comp.qtd}x ${comp.nome}`).join(', ');
+                    itensHtml += `<div class="kit-composition">(Contém: ${composicaoStr})</div>`;
+                }
+                itensHtml += `</li>`;
+                
                 subtotalAvulso += item.valorAvulso * item.qtd;
                 subtotalProtocolo += item.valorNegociado * item.qtd;
                 numProcedimentos += item.qtd;
             });
+            // ▲▲▲ FIM DA CORREÇÃO ▲▲▲
             itensHtml += '</ul>';
             
             tempoTotal += (fase.duracao || 0);
@@ -2552,7 +2735,7 @@ app.gerarImpressao = (orcamento) => {
                     <div class="phase-value">
                         Valor da Fase no Protocolo: <span>${formatBRL(subtotalProtocolo)}</span>
                     </div>
-                    </div>
+                </div>
             `;
             
             // HTML da Página 4 (Tabela)
@@ -2565,7 +2748,7 @@ app.gerarImpressao = (orcamento) => {
             `;
         });
 
-        // Preenche o Resumo da Página 2
+        // Preenche o Resumo da Página 3
         set('mp-num-fases', `${fases.length} ${fases.length > 1 ? 'fases' : 'fase'}`);
         set('mp-num-procedimentos', `${numProcedimentos} ${numProcedimentos > 1 ? 'procedimentos' : 'procedimento'}`);
         set('mp-tempo-total', `${tempoTotal} dias de tratamento`);
@@ -2576,7 +2759,15 @@ app.gerarImpressao = (orcamento) => {
         let itensHtml = '<ul>';
         
         itensValidos.forEach(item => {
-            itensHtml += `<li>${item.qtd}x ${item.nome}</li>`;
+            // ▼▼▼ CORREÇÃO v5.5: Adiciona composição do kit ▼▼▼
+            itensHtml += `<li>${item.qtd}x ${item.nome}`;
+            if (item.tipo === 'kit' && item.composicao && item.composicao.length > 0) {
+                const composicaoStr = item.composicao.map(comp => `${comp.qtd}x ${comp.nome}`).join(', ');
+                itensHtml += `<div class="kit-composition">(Contém: ${composicaoStr})</div>`;
+            }
+            itensHtml += `</li>`;
+            // ▲▲▲ FIM DA CORREÇÃO ▲▲▲
+
             numProcedimentos += item.qtd;
             
             // HTML da Página 4 (Tabela) - 1 linha por item
@@ -2590,7 +2781,7 @@ app.gerarImpressao = (orcamento) => {
         });
         itensHtml += '</ul>';
 
-        // Preenche o Resumo da Página 2
+        // Preenche o Resumo da Página 3
         set('mp-num-fases', 'Nenhuma fase');
         set('mp-num-procedimentos', `${numProcedimentos} ${numProcedimentos > 1 ? 'itens' : 'item'}`);
         set('mp-tempo-total', 'Tratamento avulso');
