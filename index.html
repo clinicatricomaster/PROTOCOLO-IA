@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TricoMaster Manager v5.5 (Mídia Print)</title>
+    <title>TricoMaster Manager v5.7 (Mídia Print)</title>
     
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -88,14 +88,10 @@
         /* ================== CONFIGURAÇÃO DE IMPRESSÃO ================== */
         @page {
             size: A4;
-            /* ▼▼▼ CORREÇÃO v5.4: Margens de impressão unificadas ▼▼▼ */
             margin: 15mm;
-            /* ▲▲▲ FIM DA CORREÇÃO ▲▲▲ */
         }
 
-        /* ▼▼▼ CORREÇÃO v5.4: Regras de Impressão Corrigidas ▼▼▼ */
         @media print {
-            /* Esconde tudo, exceto a área de impressão */
             body > *:not(#print-view) {
                 display: none !important;
             }
@@ -112,25 +108,22 @@
                 print-color-adjust: exact;
             }
             
-            /* Expande a área de impressão para preencher o corpo */
             #print-view {
                 display: block !important;
                 position: static !important;
-                padding: 0 !important; /* Remove o padding cinza */
+                padding: 0 !important; 
                 margin: 0 !important;
                 overflow: visible !important;
                 box-shadow: none !important;
-                background: #ffffff !important; /* Fundo branco */
+                background: #ffffff !important; 
             }
 
             .page-break {
                 page-break-after: always;
             }
 
-            /* Remove sombras e margens das páginas na impressão */
             .page {
-                margin: 0 !important; /* Remove a margem da visualização */
-                /* Padding da página na impressão é controlado pelo @page margin */
+                margin: 0 !important; 
                 padding: 0 !important; 
                 width: 100% !important;
                 min-height: 0 !important;
@@ -138,19 +131,15 @@
                 border: none !important;
             }
             
-            /* ▼▼▼ CORREÇÃO v5.5: Regra para Impressão Resumida ▼▼▼ */
             #print-view.summary-mode #print-page-1,
             #print-view.summary-mode #print-page-2 {
                 display: none;
             }
             
             #print-view.summary-mode #print-page-3 {
-                /* Garante quebra de página no modo resumo */
                 page-break-after: always !important; 
             }
-            /* ▲▲▲ FIM DA CORREÇÃO v5.5 ▲▲▲ */
         }
-        /* ▲▲▲ FIM DA CORREÇÃO v5.4 ▲▲▲ */
 
 
         /* ================== ESTILO GERAL ================== */
@@ -165,7 +154,6 @@
             box-sizing: border-box;
         }
 
-        /* Estilos específicos para a visualização de impressão */
         #print-view {
             font-family: 'Inter', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
             color: var(--tm-texto);
@@ -196,8 +184,8 @@
         }
 
         .header-left img {
-            max-width: 78mm;   /* 60mm * 1.3 */
-            max-height: 33mm;  /* 25mm * 1.3 */
+            max-width: 78mm;   
+            max-height: 33mm;  
             object-fit: contain;
         }
 
@@ -237,7 +225,7 @@
         }
         
         #mp-tratamento-nome-resumo {
-            font-size: 18px; /* 16px + 2px */
+            font-size: 18px; 
             text-transform: uppercase;
         }
 
@@ -246,17 +234,14 @@
             margin-bottom: 2mm;
         }
 
-        /* ▼▼▼ CORREÇÃO v5.5: Fonte padrão 13px ▼▼▼ */
         .page p, .page li {
             font-size: 13px; 
             line-height: 1.45;
             margin: 0;
         }
-        /* ▲▲▲ FIM DA CORREÇÃO ▲▲▲ */
 
-        /* ▼▼▼ CORREÇÃO v5.5: Fonte 13px e barra dourada na Descrição ▼▼▼ */
         #mp-protocolo-descricao {
-            font-size: 13px;
+            font-size: 14px;
             line-height: 1.45;
             border: none;
             border-left: 3px solid var(--tm-dourado);
@@ -265,7 +250,6 @@
             background: #ffffff;
             white-space: pre-wrap; 
         }
-        /* ▲▲▲ FIM DA CORREÇÃO ▲▲▲ */
 
         .page ul {
             padding-left: 4mm;
@@ -301,7 +285,6 @@
             margin-bottom: 3mm;
         }
         
-        /* ▼▼▼ CORREÇÃO v5.5: Título "POR QUE..." 20px ▼▼▼ */
         #mp-porque-tricomaster-title {
             font-size: 20px;
             font-weight: 600;
@@ -310,7 +293,6 @@
             margin-bottom: 5mm;
             margin-top: 10mm;
         }
-        /* ▲▲▲ FIM DA CORREÇÃO ▲▲▲ */
 
         .highlight-box {
             border: none;
@@ -319,16 +301,14 @@
             padding: 4mm 4mm 4mm 5mm;
             background: #ffffff;
             white-space: pre-wrap;
-            /* ▼▼▼ CORREÇÃO v5.5: Fonte de conteúdo 13px ▼▼▼ */
-            font-size: 13px;
+            font-size: 14px;
         }
 
-        /* ▼▼▼ CORREÇÃO v5.5: Fonte 13px e espaçamento reduzido para "Por que..." ▼▼▼ */
         #mp-porque-tricomaster,
         #mp-porque-tricomaster p,
         #mp-porque-tricomaster li,
         #mp-porque-tricomaster strong {
-            font-size: 13px;
+            font-size: 14px;
         }
         #mp-porque-tricomaster ul {
             padding-left: 0;
@@ -343,7 +323,6 @@
         .reasons-list li {
             margin-bottom: 2mm; 
         }
-        /* ▲▲▲ FIM DA CORREÇÃO ▲▲▲ */
 
         /* ================== RESUMO + FASES ================== */
         .summary-line {
@@ -367,20 +346,16 @@
             margin-top: 4mm;
         }
 
-        /* ▼▼▼ CORREÇÃO v5.5: Bordas cinzas removidas ▼▼▼ */
         .phase-block {
-            /* border: 1px solid var(--tm-cinza-claro); */ /* REMOVIDO */
-            border: none; /* ADICIONADO */
+            border: none;
             border-left: 3px solid var(--tm-dourado);
-            border-radius: 0; /* ADICIONADO */
+            border-radius: 0;
             padding: 6mm;
             margin-bottom: 9mm;
             page-break-inside: avoid;   
             min-height: 55mm;
-            /* Adiciona sombra para visualização no navegador */
             box-shadow: 0 1px 3px rgba(0,0,0,0.05);
         }
-        /* ▲▲▲ FIM DA CORREÇÃO ▲▲▲ */
 
         .phase-header {
             display: flex;
@@ -402,7 +377,6 @@
             color: #555;
         }
 
-        /* ▼▼▼ CORREÇÃO v5.5: Ajuste da tabela de fontes ▼▼▼ */
         .phase-subtitle {
             font-size: 14px;  
             font-weight: 600;
@@ -419,7 +393,6 @@
             font-size: 13px;  
             font-weight: 400;
         }
-        /* ▲▲▲ FIM DA CORREÇÃO ▲▲▲ */
 
         .phase-block ul {
             margin-top: 1mm;
@@ -429,7 +402,6 @@
             margin-bottom: 1mm;
         }
 
-        /* ▼▼▼ CORREÇÃO v5.5: Ajuste da tabela de fontes ▼▼▼ */
         .phase-value {
             margin-top: 4mm;
             text-align: right;
@@ -445,7 +417,6 @@
             margin-top: 1mm;
             padding-left: 10px;
         }
-        /* ▲▲▲ FIM DA CORREÇÃO ▲▲▲ */
 
         /* ================== TABELA DE COMPARATIVO ================== */
         .comparison-table {
@@ -498,13 +469,20 @@
             margin-bottom: 3mm;
         }
 
+        /* ▼▼▼ CORREÇÃO v5.6: Fonte 20px para Valor à Vista ▼▼▼ */
         .total-protocol {
-            font-size: 18px;     
+            font-size: 20px;     
             font-weight: 700;
             color: var(--tm-dourado);
         }
+        /* ▲▲▲ FIM DA CORREÇÃO ▲▲▲ */
+        
+        .total-protocol-parcelado {
+            font-size: 18px; 
+            font-weight: 700; 
+            color: var(--tm-texto); 
+        }
 
-        /* ▼▼▼ CORREÇÃO v5.5: Alinhamento à Esquerda ▼▼▼ */
         .closing-section {
             margin-top: 10mm; 
             text-align: left !important; 
@@ -525,13 +503,10 @@
             line-height: 1.7;
             text-align: left !important; 
         }
-        /* ▲▲▲ FIM DA CORREÇÃO ▲▲▲ */
 
-        /* ▼▼▼ CORREÇÃO v5.5: Remover Rodapé ▼▼▼ */
         .footer {
             display: none !important;
         }
-        /* ▲▲▲ FIM DA CORREÇÃO ▲▲▲ */
     </style>
     </head>
 <body class="pt-20 pb-32 px-4 md:px-8 max-w-7xl mx-auto">
@@ -729,6 +704,7 @@
                     <div class="lg:sticky lg:top-24 h-fit space-y-4">
                         <div class="card bg-trico-primary text-white">
                             <h3 class="text-lg font-bold mb-4 flex items-center gap-2 text-trico-gold"><i data-lucide="calculator" class="w-5 h-5"></i> Resumo Financeiro</h3>
+                            
                             <div class="space-y-4">
                                 <div class="flex justify-between items-center text-white/70">
                                     <span>Valor Avulso</span>
@@ -740,17 +716,46 @@
                                 </div>
                                 <p class="text-xs text-white/50">*Total após descontos aplicados nos itens.</p>
                                 
-                                <div class="bg-white/10 p-4 rounded-lg mt-4">
-                                    <label class="block text-sm font-medium text-trico-gold mb-2">Desconto Final (%)</label>
-                                    <input type="number" id="orc-desconto-final-perc" class="input-std text-center font-bold text-lg text-trico-primary" placeholder="0" min="0" max="100" oninput="app.updateOrcamentoSummary()">
+                                <div class="bg-white/10 p-4 rounded-lg mt-4 space-y-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-trico-gold mb-2">Desconto à Vista (%)</label>
+                                        <input type="number" id="orc-desconto-final-perc" class="input-std text-center font-bold text-lg text-trico-primary" placeholder="0" min="0" max="100" oninput="app.updateOrcamentoSummary()">
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <label class="block text-sm font-medium text-trico-gold mb-2">Desc. Parcelado (%)</label>
+                                            <input type="number" id="orc-desconto-parcelado-perc" class="input-std text-center font-bold text-lg text-trico-primary" placeholder="0" min="0" max="100" oninput="app.updateOrcamentoSummary()">
+                                        </div>
+                                        <div>
+                                            <label class="block text-sm font-medium text-trico-gold mb-2">Parcelas</label>
+                                            <select id="orc-parcelas-select" class="input-std text-center font-bold text-lg text-trico-primary" oninput="app.updateOrcamentoSummary()">
+                                                <option value="1">1x</option>
+                                                <option value="2">2x</option>
+                                                <option value="3">3x</option>
+                                                <option value="4">4x</option>
+                                                <option value="5">5x</option>
+                                                <option value="6">6x</option>
+                                                <option value="7">7x</option>
+                                                <option value="8">8x</option>
+                                                <option value="9">9x</option>
+                                                <option value="10">10x</option>
+                                            </select>
+                                        </div>
+                                    </div>
                                 </div>
 
-                                <div class="border-t border-white/20 pt-4 mt-4">
-                                    <span class="text-sm block mb-1 text-trico-gold">VALOR FINAL DA PROPOSTA</span>
-                                    <div id="orc-valor-final" class="text-4xl font-bold text-white">R$ 0,00</div>
+                                <div class="border-t border-white/20 pt-4 mt-4 space-y-3">
+                                    <div>
+                                        <span class="text-sm block mb-1 text-trico-gold">VALOR FINAL À VISTA</span>
+                                        <div id="orc-valor-final-avista" class="text-4xl font-bold text-white">R$ 0,00</div>
+                                    </div>
+                                    <div>
+                                        <span class="text-sm block text-trico-gold">VALOR FINAL PARCELADO</span>
+                                        <div id="orc-valor-final-parcelado" class="text-2xl font-bold text-white">1x R$ 0,00</div>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
+                            </div>
                     </div>
                 </div> 
             </div>
@@ -1026,7 +1031,7 @@
                         </div>
 
                         <div class="flex gap-2 pt-2">
-                            <button type="submit" class="btn-primary flex-1"><i data-lucide="save" class="w-4 h-4"></i> Salvar</button>
+                            <button type="submit" id="btn-save-kit" class="btn-primary flex-1"><i data-lucide="save" class="w-4 h-4"></i> Salvar</button>
                             <button type="button" id="btn-cancel-kit" onclick="app.resetKitForm()" class="btn-secondary hidden">Cancelar</button>
                         </div>
                     </form>
@@ -1294,10 +1299,13 @@
                             Economia Total Estimada: <span id="mp-economia-total">R$ 0,00</span>
                         </div>
                         <div class="total-protocol">
-                            Valor Final do Protocolo: <span id="mp-valor-final">R$ 0,00</span>
+                            Valor Final à Vista: <span id="mp-valor-final-avista">R$ 0,00</span>
+                        </div>
+                        <div class="total-protocol-parcelado">
+                            Valor Final Parcelado: <span id="mp-valor-final-parcelado">1x R$ 0,00</span>
                         </div>
                     </div>
-                </section>
+                    </section>
 
                  </div>
 
