@@ -3,6 +3,7 @@
  * - NOVO (v5.6): Sincronização de preços do Catálogo -> Protocolos
  * - NOVO (v5.6): Sincronização de preços Procedimento -> Kit -> Protocolo
  * - NOVO (v5.6): Botão "Duplicar Protocolo"
+ * - NOVO (v5.6): Campos de desconto "À Vista" e "Parcelado"
  * - (Mantém todas as correções e recursos da v5.5)
  */
 
@@ -69,7 +70,11 @@ let uiState = {
         pacienteId: null,
         medicoId: null,
         itens: [],
-        descontoFinalPerc: 0
+        // ▼▼▼ NOVO v5.6: Campos de desconto ▼▼▼
+        descontoAVistaPerc: 0,
+        descontoParceladoPerc: 0,
+        numParcelas: 1
+        // ▲▲▲ FIM DA MUDANÇA ▲▲▲
     },
 };
 
@@ -232,6 +237,19 @@ app.loadDataFromFirebase = async () => {
                             }
                         });
                     }
+                    // ▼▼▼ NOVO v5.6: Migra campos de desconto do orçamento ▼▼▼
+                    if (o.descontoFinalPerc !== undefined && o.descontoAVistaPerc === undefined) {
+                        o.descontoAVistaPerc = o.descontoFinalPerc;
+                        o.descontoParceladoPerc = 0;
+                        o.numParcelas = 1;
+                        o.valorFinalAVista = o.valorFinal;
+                        o.valorFinalParcelado = o.totalNegociado; // Valor sem desconto parcelado
+                        // Limpa campos antigos
+                        delete o.descontoFinalPerc;
+                        delete o.valorFinal;
+                        needsUpdate = true;
+                    }
+                    // ▲▲▲ FIM DA MUDANÇA ▲▲▲
                  });
             }
             
@@ -472,7 +490,7 @@ app.renderAll = () => {
 };
 
 // =============================================================================
-// SEÇÃO DE ORÇAMENTOS (ATUALIZADA v5.5)
+// SEÇÃO DE ORÇAMENTOS (ATUALIZADA v5.6)
 // =============================================================================
 
 // -----------------------------------------------------------------------------
@@ -534,9 +552,10 @@ app.getFilteredOrcamentos = () => {
 };
 
 /**
- * [FUNÇÃO ATUALIZADA v5.5]
+ * [FUNÇÃO ATUALIZADA v5.6]
  * - Adiciona botão "Visualizar" (ícone 'eye')
  * - Adiciona botão "Imprimir Resumo" (ícone 'printer')
+ * - Exibe 'valorFinalAVista'
  */
 app.renderOrcamentosList = () => {
     const corpoTabela = document.getElementById('lista-orcamentos');
@@ -567,6 +586,9 @@ app.renderOrcamentosList = () => {
             .filter(i => i.tipo === 'protocolo_header')
             .map(i => i.nome);
         const nomesProtocolos = [...new Set(protocolosNoOrc)].join(', ') || '-';
+        
+        // v5.6: Define qual valor final mostrar (novo ou antigo)
+        const valorFinal = (o.valorFinalAVista !== undefined) ? o.valorFinalAVista : (o.valorFinal || 0);
 
         html += `
             <tr class="hover:bg-trico-primary/5 group">
@@ -575,7 +597,7 @@ app.renderOrcamentosList = () => {
                 <td class="px-6 py-3">${app.getPacienteNomeById(o.pacienteId)}</td>
                 <td class="px-6 py-3">${nomesProtocolos}</td>
                 <td class="px-6 py-3">${app.getMedicoNomeById(o.medicoId)}</td>
-                <td class="px-6 py-3 text-right font-semibold text-trico-primary">R$ ${o.valorFinal.toFixed(2)}</td>
+                <td class="px-6 py-3 text-right font-semibold text-trico-primary">R$ ${valorFinal.toFixed(2)}</td>
                 <td class="px-6 py-3 text-center">
                     <div class="flex justify-center gap-2">
                         <button type="button" class="btn-icon" title="Imprimir Resumo" onclick="app.abrirVisualizacao('${o.id}', true)"><i data-lucide="printer" class="w-4 h-4"></i></button>
@@ -596,7 +618,17 @@ app.renderOrcamentosList = () => {
 };
 
 app.novoOrcamento = () => {
-    uiState.orcamentoEmEdicao = { id: null, pacienteId: null, medicoId: null, itens: [], descontoFinalPerc: 0 };
+    // ▼▼▼ CORREÇÃO v5.6: Reseta novos campos de desconto ▼▼▼
+    uiState.orcamentoEmEdicao = { 
+        id: null, 
+        pacienteId: null, 
+        medicoId: null, 
+        itens: [], 
+        descontoAVistaPerc: 0, 
+        descontoParceladoPerc: 0, 
+        numParcelas: 1 
+    };
+    // ▲▲▲ FIM DA CORREÇÃO ▲▲▲
     document.getElementById('orc-editor-title').textContent = 'Novo Orçamento';
     app.toggleOrcamentoList(false);
 };
@@ -605,6 +637,15 @@ app.loadOrcamento = (id) => {
     const orcamento = appData.orcamentos.find(x => x.id === id);
     if (!orcamento) return;
     uiState.orcamentoEmEdicao = JSON.parse(JSON.stringify(orcamento));
+    
+    // ▼▼▼ NOVO v5.6: Garante compatibilidade com orçamentos antigos ▼▼▼
+    if (uiState.orcamentoEmEdicao.descontoAVistaPerc === undefined) {
+        uiState.orcamentoEmEdicao.descontoAVistaPerc = uiState.orcamentoEmEdicao.descontoFinalPerc || 0;
+        uiState.orcamentoEmEdicao.descontoParceladoPerc = 0;
+        uiState.orcamentoEmEdicao.numParcelas = 1;
+    }
+    // ▲▲▲ FIM DA MUDANÇA ▲▲▲
+
     document.getElementById('orc-editor-title').textContent = `Editando Orçamento #${id}`;
     app.toggleOrcamentoList(false);
 };
@@ -639,7 +680,12 @@ app.initOrcamento = () => {
     const orc = uiState.orcamentoEmEdicao;
     selectPaciente.value = orc.pacienteId || "";
     selectMedico.value = orc.medicoId || "";
-    document.getElementById('orc-desconto-final-perc').value = orc.descontoFinalPerc || "";
+    
+    // ▼▼▼ NOVO v5.6: Seta os novos campos de desconto ▼▼▼
+    document.getElementById('orc-desconto-final-perc').value = orc.descontoAVistaPerc || 0;
+    document.getElementById('orc-desconto-parcelado-perc').value = orc.descontoParceladoPerc || 0;
+    document.getElementById('orc-parcelas-select').value = orc.numParcelas || 1;
+    // ▲▲▲ FIM DA MUDANÇA ▲▲▲
 
     app.renderOrcamentoCart(); // Renderiza o carrinho
     app.updateOrcamentoSummary(); // Calcula os totais
@@ -647,7 +693,17 @@ app.initOrcamento = () => {
 
 app.resetOrcamentoForm = () => {
     if(!confirm('Limpar todo o orçamento?')) return;
-    uiState.orcamentoEmEdicao = { id: null, pacienteId: null, medicoId: null, itens: [], descontoFinalPerc: 0 };
+    // ▼▼▼ CORREÇÃO v5.6: Reseta novos campos de desconto ▼▼▼
+    uiState.orcamentoEmEdicao = { 
+        id: null, 
+        pacienteId: null, 
+        medicoId: null, 
+        itens: [], 
+        descontoAVistaPerc: 0, 
+        descontoParceladoPerc: 0, 
+        numParcelas: 1 
+    };
+    // ▲▲▲ FIM DA CORREÇÃO ▲▲▲
     app.initOrcamento(); // Reinicia o formulário
 };
 
@@ -1058,9 +1114,8 @@ app.removeProtocoloFromOrcamento = (protocoloId) => {
 
 
 /**
- * [FUNÇÃO ATUALIZADA v4.1]
- * - Ignora itens 'desligado: true' no cálculo.
- * - Nomenclatura atualizada para "Valor Avulso" / "Valor Protocolo"
+ * [FUNÇÃO ATUALIZADA v5.6]
+ * - Calcula valores À Vista e Parcelado.
  */
 app.updateOrcamentoSummary = () => {
     let totalAvulso = 0, totalNegociado = 0;
@@ -1073,23 +1128,39 @@ app.updateOrcamentoSummary = () => {
     uiState.orcamentoEmEdicao.itens.forEach((item) => {
         const isDesligado = item.desligado || (item.faseId && fasesDesligadas.has(item.faseId));
 
-        // [MUDANÇA v4.1] Só calcula se NÃO estiver desligado
         if(item.tipo !== 'fase' && item.tipo !== 'protocolo_header' && !isDesligado) { 
             totalAvulso += (item.valorAvulso * item.qtd);
             totalNegociado += (item.valorNegociado * item.qtd);
         }
     });
     
-    // [MUDANÇA v4.0] Nomenclatura
     document.getElementById('orc-total-avulso').textContent = `R$ ${totalAvulso.toFixed(2)}`;
     document.getElementById('orc-total-negociado').textContent = `R$ ${totalNegociado.toFixed(2)}`;
 
-    const descontoInput = document.getElementById('orc-desconto-final-perc');
-    const descontoPercentual = parseFloat(descontoInput?.value) || 0;
-    uiState.orcamentoEmEdicao.descontoFinalPerc = descontoPercentual;
+    // ▼▼▼ NOVO v5.6: Lógica de Desconto Duplo ▼▼▼
+    
+    // Desconto à Vista
+    const descontoAVistaInput = document.getElementById('orc-desconto-final-perc');
+    const descontoAVistaPerc = parseFloat(descontoAVistaInput?.value) || 0;
+    uiState.orcamentoEmEdicao.descontoAVistaPerc = descontoAVistaPerc;
+    const valorFinalAVista = totalNegociado * (1 - (descontoAVistaPerc / 100));
+    document.getElementById('orc-valor-final-avista').textContent = `R$ ${valorFinalAVista.toFixed(2)}`;
 
-    const valorFinal = totalNegociado * (1 - (descontoPercentual / 100));
-    document.getElementById('orc-valor-final').textContent = `R$ ${valorFinal.toFixed(2)}`;
+    // Desconto Parcelado
+    const descontoParceladoInput = document.getElementById('orc-desconto-parcelado-perc');
+    const descontoParceladoPerc = parseFloat(descontoParceladoInput?.value) || 0;
+    uiState.orcamentoEmEdicao.descontoParceladoPerc = descontoParceladoPerc;
+
+    const parcelasInput = document.getElementById('orc-parcelas-select');
+    const numParcelas = parseInt(parcelasInput?.value) || 1;
+    uiState.orcamentoEmEdicao.numParcelas = numParcelas;
+
+    const valorFinalParcelado = totalNegociado * (1 - (descontoParceladoPerc / 100));
+    const valorDaParcela = valorFinalParcelado / numParcelas;
+
+    document.getElementById('orc-valor-final-parcelado').textContent = `${numParcelas}x R$ ${valorDaParcela.toFixed(2)}`;
+    
+    // ▲▲▲ FIM DA MUDANÇA v5.6 ▲▲▲
 };
 
 app.saveOrcamento = async () => {
@@ -1104,8 +1175,18 @@ app.saveOrcamento = async () => {
     const itensValidos = orc.itens.filter(i => i.tipo !== 'fase' && i.tipo !== 'protocolo_header');
     if (itensValidos.length === 0) return alert('Adicione ao menos um item ao orçamento.');
 
-    // Recalcula totais finais
-    const { totalAvulso, totalNegociado, valorFinal } = app.recalculateTotals(orc.itens, orc.descontoFinalPerc);
+    // ▼▼▼ CORREÇÃO v5.6: Recalcula totais finais com novos campos ▼▼▼
+    const { 
+        totalAvulso, 
+        totalNegociado, 
+        valorFinalAVista, 
+        valorFinalParcelado 
+    } = app.recalculateTotals(
+        orc.itens, 
+        orc.descontoAVistaPerc, 
+        orc.descontoParceladoPerc,
+        orc.numParcelas
+    );
 
     const novoOrcamento = {
         id: orc.id || app.generateOrcamentoId(),
@@ -1115,9 +1196,13 @@ app.saveOrcamento = async () => {
         itens: orc.itens, 
         totalAvulso: totalAvulso,
         totalNegociado: totalNegociado,
-        descontoFinalPerc: orc.descontoFinalPerc,
-        valorFinal: valorFinal
+        descontoAVistaPerc: orc.descontoAVistaPerc || 0,
+        descontoParceladoPerc: orc.descontoParceladoPerc || 0,
+        numParcelas: orc.numParcelas || 1,
+        valorFinalAVista: valorFinalAVista,
+        valorFinalParcelado: valorFinalParcelado
     };
+    // ▲▲▲ FIM DA CORREÇÃO ▲▲▲
 
     const indice = appData.orcamentos.findIndex(o => o.id === novoOrcamento.id);
     if (indice >= 0) {
@@ -1150,10 +1235,10 @@ app.generateOrcamentoId = () => {
 };
 
 /**
- * [FUNÇÃO ATUALIZADA v4.1]
- * - Ignora itens 'desligado: true' no cálculo.
+ * [FUNÇÃO ATUALIZADA v5.6]
+ * - Calcula valores À Vista e Parcelado.
  */
-app.recalculateTotals = (itens, descontoFinalPerc) => {
+app.recalculateTotals = (itens, descontoAVistaPerc, descontoParceladoPerc, numParcelas) => {
     let totalAvulso = 0, totalNegociado = 0;
 
     // v4.1: Guarda o estado "desligado" das fases
@@ -1169,8 +1254,11 @@ app.recalculateTotals = (itens, descontoFinalPerc) => {
             totalNegociado += item.valorNegociado * item.qtd;
         }
     });
-    const valorFinal = totalNegociado * (1 - ((descontoFinalPerc || 0) / 100));
-    return { totalAvulso, totalNegociado, valorFinal };
+    
+    const valorFinalAVista = totalNegociado * (1 - ((descontoAVistaPerc || 0) / 100));
+    const valorFinalParcelado = totalNegociado * (1 - ((descontoParceladoPerc || 0) / 100));
+
+    return { totalAvulso, totalNegociado, valorFinalAVista, valorFinalParcelado };
 };
 
 // -----------------------------------------------------------------------------
@@ -1416,7 +1504,7 @@ app.deletePaciente = async (id) => {
 };
 
 // -----------------------------------------------------------------------------
-// PROCEDIMENTOS (CATÁLOGO) (ATUALIZADO v4.0)
+// PROCEDIMENTOS (CATÁLOGO) (ATUALIZADO v5.6)
 // -----------------------------------------------------------------------------
 
 app.handleProcSearch = (termo) => { 
@@ -1510,12 +1598,15 @@ app.saveProc = async () => {
     } 
     
     // ▼▼▼ NOVO v5.6: Sincronização em Cascata ▼▼▼
-    let kitsAtualizados = app.syncKitPricesFromProc(idParaSalvar, valorProtocolo);
+    // 1. Atualiza KITS que usam este procedimento (passando o NOVO valor AVULSO)
+    let kitsAtualizados = app.syncKitPricesFromProc(idParaSalvar, valorAvulso);
+    
+    // 2. Atualiza PROTOCOLOS que usam este procedimento (passando o NOVO valor PROTOCOLO)
     let protosAtualizadosProc = app.syncProtocolPrices('proc', idParaSalvar, valorProtocolo);
+    
     let protosAtualizadosKit = false;
-
     if (kitsAtualizados.length > 0) {
-        // Encontra o kit atualizado e sincroniza protocolos com o *novo* valor do kit
+        // 3. Atualiza PROTOCOLOS que usam os KITS (que acabaram de ser atualizados)
         kitsAtualizados.forEach(kitId => {
             const kit = appData.kits.find(k => k.id === kitId);
             if (kit) {
@@ -1532,6 +1623,8 @@ app.saveProc = async () => {
 
     // ▼▼▼ NOVO v5.6: Salva coleções atualizadas e mostra alerta ▼▼▼
     let savedCollections = [];
+    let alertMsg = 'Procedimento salvo!';
+
     if (kitsAtualizados.length > 0) {
         await app.saveCollection('kits');
         savedCollections.push(`${kitsAtualizados.length} Kit(s)`);
@@ -1542,8 +1635,9 @@ app.saveProc = async () => {
     }
 
     if (savedCollections.length > 0) {
-        alert(`Procedimento salvo! ${savedCollections.join(' e ')} foram atualizados.`);
+        alertMsg += ` ${savedCollections.join(' e ')} foram atualizados.`;
     }
+    alert(alertMsg);
     // ▲▲▲ FIM DA MUDANÇA ▲▲▲
 };
 
@@ -1588,9 +1682,10 @@ app.atualizarSelectKit = () => {
     if (!select) return;
     
     let optionsHtml = '<option value="">Selecione...</option>';
-    // USA 'valorAvulso' no texto
+    // ▼▼▼ CORREÇÃO v5.7: Formato de moeda ▼▼▼
     appData.procedimentos.sort((a,b) => a.nome.localeCompare(b.nome))
-        .forEach(p => { optionsHtml += `<option value="${p.id}">${p.nome} (R$ ${p.valorAvulso.toFixed(2)})</option>`; }); 
+        .forEach(p => { optionsHtml += `<option value="${p.id}">${p.nome} (${app.formatCurrency(p.valorAvulso)})</option>`; }); 
+    // ▲▲▲ FIM DA CORREÇÃO ▲▲▲
     select.innerHTML = optionsHtml;
 };
 
@@ -1602,13 +1697,13 @@ app.addItemToKit = () => {
     const proc = appData.procedimentos.find(x => x.id === procedimentoId); 
     if (!proc) return;
     
-    // ▼▼▼ CORREÇÃO v5.6: Usa 'valorProtocolo' do procedimento, não 'valorAvulso' ▼▼▼
+    // ▼▼▼ CORREÇÃO v5.6: Usa 'valorAvulso' do procedimento ▼▼▼
     uiState.kitEmEdicao.itens.push({
         procId: proc.id, 
         nome: proc.nome, 
-        valorUnitario: proc.valorProtocolo, // Usa o valor de protocolo
+        valorUnitario: proc.valorAvulso, // Usa o valor AVULSO
         qtd: quantidade, 
-        totalItem: proc.valorProtocolo * quantidade // Calcula com valor de protocolo
+        totalItem: proc.valorAvulso * quantidade // Calcula com valor AVULSO
     }); 
     // ▲▲▲ FIM DA CORREÇÃO ▲▲▲
     
@@ -1627,7 +1722,7 @@ app.renderKitItens = () => {
         html += `<li class="flex justify-between text-sm bg-white p-2 rounded border border-gray-100">
             <span><b>${i.qtd}x</b> ${i.nome}</span>
             <div class="flex gap-3">
-                <span class="text-gray-500">R$ ${i.totalItem.toFixed(2)}</span>
+                <span class="text-gray-500">${app.formatCurrency(i.totalItem)}</span>
                 <button onclick="app.removeItemKit(${indice})" class="text-red-400" type="button" title="Remover"><i data-lucide="x-circle" class="w-4 h-4"></i></button>
             </div>
         </li>`; 
@@ -1644,13 +1739,13 @@ app.removeItemKit = (indice) => {
 
 // --- NOVAS FUNÇÕES DE CÁLCULO v4.0 ---
 app.calcularKitTotal = () => { 
-    // ▼▼▼ CORREÇÃO v5.6: 'soma' agora é baseada em 'valorUnitario' (que é o valorProtocolo) ▼▼▼
     const soma = uiState.kitEmEdicao.itens.reduce((acc, i) => acc + i.totalItem, 0); 
-    document.getElementById('kit-valor-original').textContent = `R$ ${soma.toFixed(2)}`; 
+    // ▼▼▼ CORREÇÃO v5.7: Formato de moeda ▼▼▼
+    document.getElementById('kit-valor-original').textContent = app.formatCurrency(soma); 
     // ▲▲▲ FIM DA CORREÇÃO ▲▲▲
-
+    
     const desconto = parseFloat(document.getElementById('kit-desconto-perc')?.value) || 0; 
-    // Atualiza o 'Valor Protocolo'
+    // Atualiza o 'Valor Protocolo' (input numérico, mantém .toFixed)
     document.getElementById('kit-valor-protocolo').value = (soma * (1 - (desconto / 100))).toFixed(2); 
 };
 
@@ -1673,7 +1768,8 @@ app.saveKit = async () => {
     if (uiState.kitEmEdicao.itens.length === 0) return alert('Kit vazio.'); 
     
     const textoOriginal = document.getElementById('kit-valor-original').textContent || 'R$ 0,00';
-    const valorOriginal = parseFloat(textoOriginal.replace(/[R$\s]/g,'').replace(',', '.')) || 0;
+    // Remove "R$ ", "." e troca "," por "."
+    const valorOriginal = parseFloat(textoOriginal.replace('R$ ', '').replace(/\./g, '').replace(',', '.')) || 0;
     
     const valorProtocolo = parseFloat(document.getElementById('kit-valor-protocolo').value || '0') || 0;
     const descontoPerc = parseFloat(document.getElementById('kit-desconto-perc').value || '0') || 0;
@@ -1684,7 +1780,7 @@ app.saveKit = async () => {
         itens: uiState.kitEmEdicao.itens,
         valorOriginal: valorOriginal,
         valorProtocolo: valorProtocolo,
-        descontoPerc: descontoPerc // Salva o desconto
+        descontoPerc: descontoPerc 
     };
     let idParaSalvar = kit.id;
 
@@ -1703,14 +1799,12 @@ app.saveKit = async () => {
     app.renderKits(); 
     await app.saveCollection('kits');
     
-    // ▼▼▼ NOVO v5.6: Salva protocolos se foram atualizados ▼▼▼
     let alertMsg = 'Kit salvo!';
     if (protocolsUpdated) {
         await app.saveCollection('protocolos');
         alertMsg += ' Os protocolos salvos que usam este item foram atualizados.';
     }
     alert(alertMsg);
-    // ▲▲▲ FIM DA MUDANÇA ▲▲▲
 };
 
 app.renderKits = () => { 
@@ -1734,9 +1828,9 @@ app.renderKits = () => {
                     <p class="text-xs text-gray-500 mt-1">${descr}</p>
                 </div>
                 <div class="text-right shrink-0 ml-4">
-                    <span class="text-xs line-through text-gray-400">R$ ${k.valorOriginal.toFixed(2)}</span>
-                    <span class="font-bold text-trico-gold block text-lg">R$ ${k.valorProtocolo.toFixed(2)}</span>
-                </div>
+                    <span class="text-xs line-through text-gray-400">${app.formatCurrency(k.valorOriginal)}</span>
+                    <span class="font-bold text-trico-gold block text-lg">${app.formatCurrency(k.valorProtocolo)}</span>
+                    </div>
             </div>
             <div class="flex justify-end gap-2">
                 <button onclick="app.editKit('${k.id}')" class="btn-icon" type="button" title="Editar"><i data-lucide="pencil" class="w-4 h-4"></i></button>
@@ -1756,11 +1850,11 @@ app.editKit = (id) => {
     document.getElementById('kit-id').value = kit.id;
     document.getElementById('kit-nome').value = kit.nome;
     document.getElementById('kit-valor-protocolo').value = kit.valorProtocolo.toFixed(2);
-    document.getElementById('kit-valor-original').textContent = `R$ ${kit.valorOriginal.toFixed(2)}`;
-    
-    // ▼▼▼ CORREÇÃO v5.6: Usa o 'descontoPerc' salvo ▼▼▼
-    document.getElementById('kit-desconto-perc').value = kit.descontoPerc || 0;
+    // ▼▼▼ CORREÇÃO v5.7: Formato de moeda ▼▼▼
+    document.getElementById('kit-valor-original').textContent = app.formatCurrency(kit.valorOriginal);
     // ▲▲▲ FIM DA CORREÇÃO ▲▲▲
+    
+    document.getElementById('kit-desconto-perc').value = kit.descontoPerc || 0;
 
     // Carrega itens para o editor
     uiState.kitEmEdicao = JSON.parse(JSON.stringify(kit));
@@ -1795,10 +1889,10 @@ app.deleteKit = async (id) => {
  * [NOVA FUNÇÃO v5.6]
  * Sincroniza os preços de *Kits* quando um *Procedimento* é atualizado.
  * @param {string} procId - O ID do procedimento que foi atualizado.
- * @param {number} novoValorProc - O novo valorProtocolo do procedimento.
+ * @param {number} novoValorAvulso - O novo valorAvulso do procedimento.
  * @returns {Array<string>} - Retorna uma lista de IDs de kits que foram atualizados.
  */
-app.syncKitPricesFromProc = (procId, novoValorProc) => {
+app.syncKitPricesFromProc = (procId, novoValorAvulso) => {
     const kitsAtualizados = [];
 
     appData.kits.forEach(kit => {
@@ -1808,8 +1902,8 @@ app.syncKitPricesFromProc = (procId, novoValorProc) => {
         kit.itens.forEach(item => {
             // Se o item no kit corresponde ao procedimento atualizado
             if (item.procId === procId) {
-                if (item.valorUnitario !== novoValorProc) {
-                    item.valorUnitario = novoValorProc;
+                if (item.valorUnitario !== novoValorAvulso) {
+                    item.valorUnitario = novoValorAvulso;
                     kitPriceHasChanged = true;
                 }
             }
@@ -1947,11 +2041,13 @@ app.renderFases = () => {
  */
 app.getItemOptions = () => { 
     let opcoes = '<option value="">Adicionar item...</option><optgroup label="Procedimentos">'; 
+    // ▼▼▼ CORREÇÃO v5.7: Formato de moeda ▼▼▼
     appData.procedimentos.sort((a,b) => a.nome.localeCompare(b.nome))
-        .forEach(p => { opcoes += `<option value="p-${p.id}">${p.nome} (R$ ${p.valorProtocolo.toFixed(2)})</option>`; }); 
+        .forEach(p => { opcoes += `<option value="p-${p.id}">${p.nome} (${app.formatCurrency(p.valorProtocolo)})</option>`; }); 
     opcoes += '</optgroup><optgroup label="Kits">'; 
     appData.kits.sort((a,b) => a.nome.localeCompare(b.nome))
-        .forEach(k => { opcoes += `<option value="k-${k.id}">${k.nome} (R$ ${k.valorProtocolo.toFixed(2)})</option>`; }); 
+        .forEach(k => { opcoes += `<option value="k-${k.id}">${k.nome} (${app.formatCurrency(k.valorProtocolo)})</option>`; }); 
+    // ▲▲▲ FIM DA CORREÇÃO ▲▲▲
     return opcoes + '</optgroup>'; 
 };
 
@@ -2018,14 +2114,16 @@ app.renderFaseItens = (faseId) => {
         html += `<li class="flex justify-between items-start text-sm py-2 px-3 hover:bg-gray-50 rounded border border-gray-100">
             <div><span class="font-medium"><b>${i.qtd}x</b> ${i.nome}</span>${composicao}</div>
             <div class="flex items-center gap-3 shrink-0 ml-4">
-                <span class="text-gray-500">R$ ${(i.qtd*i.valorUnitario).toFixed(2)}</span>
+                <span class="text-gray-500">${app.formatCurrency(i.qtd * i.valorUnitario)}</span>
                 <button onclick="app.removeItemFromFase('${faseId}', ${indice})" class="text-red-300 hover:text-red-500" type="button" title="Remover"><i data-lucide="x-circle" class="w-4 h-4"></i></button>
             </div>
         </li>`; 
     }); 
     
     ul.innerHTML = html;
-    document.getElementById(`sub-${faseId}`).textContent = `R$ ${subtotal.toFixed(2)}`; 
+    // ▼▼▼ CORREÇÃO v5.7: Formato de moeda ▼▼▼
+    document.getElementById(`sub-${faseId}`).textContent = app.formatCurrency(subtotal); 
+    // ▲▲▲ FIM DA CORREÇÃO ▲▲▲
     app.refreshIcons(); 
 };
 
@@ -2042,7 +2140,9 @@ app.updateProtocoloSummary = () => {
         f.itens.forEach(i => { total += (i.qtd * i.valorUnitario); }); 
     }); 
     document.getElementById('resumo-duracao').textContent = `${dias} dias`; 
-    document.getElementById('resumo-valor-final').textContent = `R$ ${total.toFixed(2)}`; 
+    // ▼▼▼ CORREÇÃO v5.7: Formato de moeda ▼▼▼
+    document.getElementById('resumo-valor-final').textContent = app.formatCurrency(total); 
+    // ▲▲▲ FIM DA CORREÇÃO ▲▲▲
 };
 
 /**
@@ -2182,13 +2282,12 @@ app.renderProtocolList = () => {
         let total = 0; 
         p.fases.forEach(f => { f.itens.forEach(i => { total += i.qtd * i.valorUnitario; }); }); 
         
-        // ▼▼▼ ALTERAÇÃO v4.4: 'p.desc' trocado por 'p.categoria' ▼▼▼
         html += `
         <tr class="hover:bg-trico-primary/5 group">
             <td class="px-6 py-3 font-medium text-trico-primary">${p.nome}</td>
             <td class="px-6 py-3 text-sm text-gray-600 truncate" title="${p.categoria || ''}">${p.categoria || '-'}</td>
             <td class="px-6 py-3 text-sm text-gray-600">${p.fases.length}</td>
-            <td class="px-6 py-3 text-sm text-gray-800 font-semibold text-right">R$ ${total.toFixed(2)}</td>
+            <td class="px-6 py-3 text-sm text-gray-800 font-semibold text-right">${app.formatCurrency(total)}</td>
             <td class="px-6 py-3 text-center">
                 <div class="flex justify-center gap-2">
                     <button class="btn-icon" type="button" title="Duplicar" onclick="event.stopPropagation(); app.duplicarProtocolo('${p.id}')"><i data-lucide="copy" class="w-4 h-4"></i></button>
@@ -2197,7 +2296,6 @@ app.renderProtocolList = () => {
                 </div>
             </td>
         </tr>`; 
-        // ▲▲▲ FIM DA ALTERAÇÃO ▲▲▲
     }); 
     container.innerHTML = html;
     
@@ -2535,8 +2633,17 @@ window.app = app;
 document.addEventListener('DOMContentLoaded', app.init);
 
 // =============================================================================
-// SEÇÃO DE IMPRESSÃO (v5.5 - Mídia Print CORRIGIDO)
+// SEÇÃO DE IMPRESSÃO (v5.6 - Mídia Print CORRIGIDO)
 // =============================================================================
+
+/**
+ * [NOVA FUNÇÃO v5.7]
+ * Formata um número para o padrão de moeda BRL (R$ 1.000,00).
+ */
+app.formatCurrency = (value) => {
+    if (isNaN(value)) value = 0;
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+};
 
 /**
  * Fecha a visualização de impressão.
@@ -2589,7 +2696,7 @@ app.abrirVisualizacao = (orcamentoId, isResumido = false) => {
 };
 
 /**
- * [FUNÇÃO REESCRITA v5.5]
+ * [FUNÇÃO REESCRITA v5.6]
  * Constrói o HTML do layout 'mdia.html' com base nos dados do orçamento.
  * @param {object} orcamento - O objeto do orçamento salvo.
  */
@@ -2624,7 +2731,9 @@ app.gerarImpressao = (orcamento) => {
         const img = document.getElementById(id);
         if(img) img.src = url;
     }
-    const formatBRL = (val) => `R$ ${val.toFixed(2).replace('.', ',')}`;
+    // ▼▼▼ CORREÇÃO v5.7: Usa a nova formatação de moeda ▼▼▼
+    const formatBRL = app.formatCurrency;
+    // ▲▲▲ FIM DA CORREÇÃO ▲▲▲
 
     // --- PÁGINA 1: Capa e Informações ---
     
@@ -2717,9 +2826,7 @@ app.gerarImpressao = (orcamento) => {
             
             tempoTotal += (fase.duracao || 0);
 
-            // ▼▼▼ CORREÇÃO v5.2: Formato do título da fase com | ▼▼▼
             const nomeFaseFormatado = `Fase ${index + 1} | ${fase.nome}`;
-            // ▲▲▲ FIM DA CORREÇÃO ▲▲▲
             
             // HTML da Página 3 (Fases)
             fasesHtml += `
@@ -2803,7 +2910,19 @@ app.gerarImpressao = (orcamento) => {
     setHtml('mp-tabela-comparativo', tabelaHtml); // Insere tabela na Pág 4
 
     // --- PÁGINA 4: Totais ---
+    // ▼▼▼ CORREÇÃO v5.6: Usa os novos campos de valor ▼▼▼
     const economia = orcamento.totalAvulso - orcamento.totalNegociado;
     set('mp-economia-total', formatBRL(economia));
-    set('mp-valor-final', formatBRL(orcamento.valorFinal));
+    
+    // v5.6: Trata orçamentos antigos
+    const valorAVista = (orcamento.valorFinalAVista !== undefined) ? orcamento.valorFinalAVista : (orcamento.valorFinal || 0);
+    const valorParceladoTotal = (orcamento.valorFinalParcelado !== undefined) ? orcamento.valorFinalParcelado : (orcamento.totalNegociado || 0);
+    const numParcelas = orcamento.numParcelas || 1;
+    
+    set('mp-valor-final-avista', formatBRL(valorAVista));
+
+    // Formata o valor parcelado
+    const valorParcelado = valorParceladoTotal / numParcelas;
+    set('mp-valor-final-parcelado', `${numParcelas}x ${formatBRL(valorParcelado)}`);
+    // ▲▲▲ FIM DA CORREÇÃO ▲▲▲
 };
